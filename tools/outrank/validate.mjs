@@ -13,7 +13,6 @@ const VERBOSE = process.argv.includes('--verbose');
 const THEMES = ['geo', 'science', 'history', 'culture', 'words', 'food', 'sports'];
 const FORMATS = ['people', 'num', 'int', 'year', 'lat', 'lon', 'km2', 'mi2', 'm', 'ft', 'km', 'kg',
   'kmh', 'degc', 'days', 'au', 'ly', 'acres', 'utc', 'ago', 'permil', 'pct', 'atomic'];
-const PER_DAY = 3; // keep in sync with PER_DAY in outrank/index.html
 const SIMS = 2000;
 
 const errors = [], warnings = [];
@@ -86,16 +85,11 @@ for (const c of CATEGORIES) {
   if (minTaps !== n - 1) err(c.id, `some ladders only ${minTaps} taps of ${n - 1}`);
 }
 
-// Schedule
-const days = Math.floor(CATEGORIES.length / PER_DAY);
-for (let d = 0; d < days; d++) {
-  const cats = CATEGORIES.slice(d * PER_DAY, d * PER_DAY + PER_DAY);
-  const counts = {};
-  cats.forEach(c => counts[c.theme] = (counts[c.theme] || 0) + 1);
-  if (!counts.geo) err(`day ${d + 1}`, 'no geography category');
-  for (const [t, k] of Object.entries(counts)) if (k > (t === 'geo' ? 2 : 1)) err(`day ${d + 1}`, `${k} ${t} categories`);
+// Schedule: one category a day (array order); no theme on two days running
+for (let d = 1; d < CATEGORIES.length; d++) {
+  if (CATEGORIES[d].theme === CATEGORIES[d - 1].theme) err(`day ${d + 1}`, `same theme (${CATEGORIES[d].theme}) as the day before`);
 }
-if (CATEGORIES.length % PER_DAY) warn('schedule', `${CATEGORIES.length % PER_DAY} categories left over (not a full day)`);
+const days = CATEGORIES.length;
 
 // Output
 if (VERBOSE) {

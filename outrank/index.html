@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Outrank</title>
-  <meta name="description" content="A daily ranking game. Three categories a day: build each ladder from the bottom rung to the top, one pair of cards at a time.">
+  <meta name="description" content="A daily ranking game. One ladder a day: fill it from the bottom rung to the top, one pair of cards at a time.">
   <meta property="og:title" content="Outrank">
-  <meta property="og:description" content="A daily ranking game. Three categories a day: build each ladder from the bottom rung to the top, one pair of cards at a time.">
+  <meta property="og:description" content="A daily ranking game. One ladder a day: fill it from the bottom rung to the top, one pair of cards at a time.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://directional.global/outrank">
   <meta name="twitter:card" content="summary">
@@ -342,8 +342,8 @@
     <div class="card start-card">
       <div class="start-title">Outrank</div>
       <div class="start-sub" id="start-sub"></div>
-      <p class="start-desc">Each round is a ladder to fill, from the bottom rung to the top. Two cards compete for the next rung: tap the one that belongs there. The other card stays to compete for the rung above.</p>
-      <div class="eyebrow" style="text-align:left">Today's three</div>
+      <p class="start-desc">Each day brings one ladder to fill, from the bottom rung to the top. Two cards compete for the next rung: tap the one that belongs there. The other card stays to compete for the rung above.</p>
+      <div class="eyebrow" style="text-align:left">Today's ladder</div>
       <ul class="today-list" id="today-list"></ul>
       <button class="btn btn-primary btn-block" id="btn-start">Start</button>
     </div>
@@ -422,7 +422,7 @@
     <div class="modal-hdr"><div class="modal-title">How to play</div><button class="modal-close" data-close>✕</button></div>
     <div class="modal-section">
       <ol>
-        <li>Each round is a <strong>ladder with one rung per item</strong>, for example 20 countries from <em>fewest people</em> at the bottom to <em>most people</em> at the top. You fill it <strong>from the bottom up</strong>.</li>
+        <li>Each day is a <strong>ladder with one rung per item</strong>, for example 20 countries from <em>fewest people</em> at the bottom to <em>most people</em> at the top. You fill it <strong>from the bottom up</strong>.</li>
         <li><strong>Two cards compete for the next empty rung.</strong> Exactly one of them belongs there, and the question tells you which: <em>"Which country has fewer people?"</em></li>
         <li>Tap it and it drops onto the rung. <strong>The other card stays</strong>, now showing its number, and a new card comes in to compete for the rung above.</li>
         <li><strong>Missed one?</strong> The right card goes on the rung anyway, marked ✗, and you keep climbing. Fill every rung right for a ⭐.</li>
@@ -435,7 +435,7 @@
     </div>
     <div class="modal-section">
       <h3>Each day</h3>
-      <p>There are three categories, and they're the same for everyone. Your score is how many you got right out of the total. A new set unlocks at midnight Eastern.</p>
+      <p>One ladder a day, the same for everyone. Your score is how many rungs you got right first time. A new ladder unlocks at midnight Eastern.</p>
     </div>
     <div class="modal-section">
       <h3>Read the question</h3>
@@ -470,7 +470,7 @@
   const TEST_MODE  = PARAMS.has('test') || !!CAT_PARAM;
   const LAUNCH_UTC = Date.UTC(2026, 10, 21);          // Nov 21, 2026 (Eastern) = puzzle #1
   const PUZZLE_TZ  = 'America/New_York';              // new puzzle at midnight Eastern
-  const PER_DAY    = 3;
+  const PER_DAY    = 1;                               // ladders per day
   const SHARE_URL  = 'https://directional.global/outrank';
 
   const STORE_KEY   = 'outrank_v1';
@@ -666,6 +666,7 @@
   }
 
   function renderChips() {
+    $('chips').style.display = game.cats.length > 1 ? '' : 'none'; // one ladder a day: the tally says it all
     $('chips').style.gridTemplateColumns = `repeat(${game.cats.length}, 1fr)`;
     $('chips').innerHTML = game.cats.map((c, i) => {
       const done = game.rounds[i];
@@ -842,6 +843,10 @@
   }
   function buildShareText(entry) {
     const head = game.practice ? '🪜 Outrank (practice)' : `🪜 Outrank #${entry.puzzleNum}`;
+    if (entry.rounds.length === 1) { // one ladder a day: title line, score, then the rung-by-rung grid
+      const r = entry.rounds[0], c = CAT_BY_ID[r.id] || { emoji: '▫️', title: r.id };
+      return `${head} · ${c.emoji} ${c.title}\n${r.score}/${r.len}${r.cleared ? ' ⭐' : ''}\n${r.grid ? gridEmoji(r.grid) + '\n' : ''}${SHARE_URL}`;
+    }
     return `${head} — ${entry.total}/${entry.max}\n${shareLine(entry.rounds)}\n${SHARE_URL}`;
   }
   function share(text) {
@@ -894,7 +899,7 @@
     const t = tzNow();
     const s = Math.max(0, 86400 - (t.hour * 3600 + t.minute * 60 + t.second));
     const pad = n => String(n).padStart(2, '0');
-    $('next-in').innerHTML = `Next three in <strong>${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}</strong>`;
+    $('next-in').innerHTML = `Next ladder in <strong>${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}</strong>`;
   }
 
   function renderHistory() {
