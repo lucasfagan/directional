@@ -445,6 +445,19 @@
   </div>
 </div>
 
+<!-- EDITOR'S NOTE (shown once, when the Joe Biden card first appears on the presidents ladder) -->
+<div class="overlay" id="modal-biden">
+  <div class="modal">
+    <div class="modal-hdr"><div class="modal-title">⚠️ A note on this card</div><button class="modal-close" data-close>✕</button></div>
+    <div class="modal-section">
+      <p>It is still debated whether Joe Biden won the presidency.</p>
+      <p style="margin-top:10px">Outrank has placed him on this ladder for now, pending the results of several ongoing audits that we're told are very close to finding something.</p>
+      <p style="margin-top:10px;color:var(--text-dim);font-size:0.82rem">— The Outrank Election Integrity Desk</p>
+    </div>
+    <button class="btn btn-primary btn-block" data-close>Understood</button>
+  </div>
+</div>
+
 <!-- HISTORY -->
 <div class="overlay" id="modal-stats">
   <div class="modal">
@@ -705,6 +718,7 @@
     const btn = $('pick-' + slot);
     btn.className = ['pick', mark].filter(Boolean).join(' ');
     btn.querySelector('.name').textContent = item[0];
+    if (c.id === 'presidents' && item[0] === 'Joe Biden') bidenNote();
     btn.querySelector('.badge').textContent =
       { correct: '✓ Right', wrong: '✗ Not this one', answer: `✓ Rung ${game.placed.length}` }[mark] || '';
     const val = btn.querySelector('.val');
@@ -716,6 +730,15 @@
     } else {
       val.innerHTML = '<span class="q">?</span>';
     }
+  }
+
+  // Editor's note the first time the Biden card shows up (once per day)
+  function bidenNote() {
+    const key = `outrank_biden_note_${game.dayIndex}`;
+    if (game.bidenNoted || lsGet(key, false)) return;
+    game.bidenNoted = true;
+    lsSet(key, true);
+    setTimeout(() => openModal('modal-biden'), 450);
   }
 
   // Rungs are numbered 1 (bottom) … n (top). Filled rungs sit below the cards,
