@@ -127,6 +127,8 @@
     }
     .today-list li + li { margin-top: 6px; }
     .today-list .em { font-size: 1.2rem; width: 26px; text-align: center; }
+    .yday { display: block; margin-top: 14px; font-size: 0.84rem; color: var(--accent); text-decoration: none; font-weight: 600; }
+    .yday:hover { text-decoration: underline; }
     .today-list .done { margin-left: auto; color: var(--text-dim); font-weight: 700; font-size: 0.85rem; }
 
     /* ── PLAY ────────────────────────────────────── */
@@ -346,6 +348,7 @@
       <div class="eyebrow" style="text-align:left">Today's ladder</div>
       <ul class="today-list" id="today-list"></ul>
       <button class="btn btn-primary btn-block" id="btn-start">Start</button>
+      <a class="yday" id="yday" href="#" style="display:none"></a>
     </div>
   </section>
 
@@ -481,6 +484,7 @@
   const PARAMS     = new URLSearchParams(location.search);
   const CAT_PARAM  = PARAMS.get('cat');               // ?cat=<id> plays one category (QA)
   const TEST_MODE  = PARAMS.has('test') || !!CAT_PARAM;
+  const DAY_PARAM  = parseInt(PARAMS.get('day'), 10);  // ?day=N replays past puzzle #N (archive: nothing saved or posted)
   const LAUNCH_UTC = Date.UTC(2026, 10, 21);          // Nov 21, 2026 (Eastern) = puzzle #1
   const PUZZLE_TZ  = 'America/New_York';              // new puzzle at midnight Eastern
   const PER_DAY    = 1;                               // ladders per day
@@ -735,9 +739,9 @@
   // Editor's note the first time the Biden card shows up (once per day)
   function bidenNote() {
     const key = `outrank_biden_note_${game.dayIndex}`;
-    if (game.bidenNoted || lsGet(key, false)) return;
+    if (game.bidenNoted || (!game.practice && lsGet(key, false))) return;
     game.bidenNoted = true;
-    lsSet(key, true);
+    if (!game.practice) lsSet(key, true);
     setTimeout(() => openModal('modal-biden'), 450);
   }
 
@@ -865,7 +869,7 @@
     return rounds.map(r => `${(CAT_BY_ID[r.id] || {}).emoji || '▫️'} ${r.score}/${r.len}${r.cleared ? '⭐' : ''}`).join('  ');
   }
   function buildShareText(entry) {
-    const head = game.practice ? '🪜 Outrank (practice)' : `🪜 Outrank #${entry.puzzleNum}`;
+    const head = game.archive ? `🪜 Outrank #${entry.puzzleNum} (archive)` : game.practice ? '🪜 Outrank (practice)' : `🪜 Outrank #${entry.puzzleNum}`;
     if (entry.rounds.length === 1) { // one ladder a day: title line, score, then the rung-by-rung grid
       const r = entry.rounds[0], c = CAT_BY_ID[r.id] || { emoji: '▫️', title: r.id };
       return `${head} · ${c.emoji} ${c.title}\n${r.score}/${r.len}${r.cleared ? ' ⭐' : ''}\n${r.grid ? gridEmoji(r.grid) + '\n' : ''}${SHARE_URL}`;
@@ -889,7 +893,7 @@
   function showResults(entry) {
     const max = entry.max || entry.rounds.reduce((a, r) => a + r.len, 0);
     const stars = entry.rounds.filter(r => r.cleared).length;
-    $('res-label').textContent = game.practice ? 'Practice' : `Outrank #${entry.puzzleNum}`;
+    $('res-label').textContent = game.archive ? `Outrank #${entry.puzzleNum} · Archive` : game.practice ? 'Practice' : `Outrank #${entry.puzzleNum}`;
     $('res-total').textContent = entry.total;
     $('res-of').textContent = `out of ${max} · ${Math.round(entry.total / max * 100)}%` + (stars ? ` · ${stars}⭐` : '');
     $('res-rounds').innerHTML = entry.rounds.map(r => {
@@ -907,7 +911,9 @@
     $('st-days').textContent = computeDayStreak(getDayIndex());
     $('stats-block').style.display = game.practice ? 'none' : '';
     $('next-in').style.display = game.practice ? 'none' : '';
-    $('btn-again').style.display = TEST_MODE ? '' : 'none';
+    $('btn-again').style.display = TEST_MODE || game.archive ? '' : 'none';
+    $('btn-again').textContent = game.archive ? "Play today's ladder →" : 'Play again';
+    $('btn-again').onclick = game.archive ? () => { location.href = location.pathname; } : boot;
 
     $('btn-share').onclick = () => share(buildShareText(entry));
     $('btn-copy').onclick = () => copyText(buildShareText(entry));
@@ -993,17 +999,27 @@
   // ═══════════════════════════════════════════════════════════════
 
   function newGame() {
-    const dayIndex = getDayIndex();
+    const today = getDayIndex();
+    const archive = !TEST_MODE && DAY_PARAM >= 1 && DAY_PARAM - 1 < today; // past puzzles only, never ahead
+    const dayIndex = archive ? DAY_PARAM - 1 : today;
     let cats;
     if (CAT_PARAM) cats = [CAT_BY_ID[CAT_PARAM] || CATEGORIES[0]];
     else if (TEST_MODE) cats = [...CATEGORIES].sort(() => Math.random() - 0.5).slice(0, PER_DAY);
     else cats = catsForDay(dayIndex);
     const seeds = cats.map(c => TEST_MODE ? (Math.random() * 2 ** 32) >>> 0 : ladderSeed(c, dayIndex));
-    game = { dayIndex, puzzleNum: dayIndex + 1, cats, seeds, rounds: [], practice: TEST_MODE };
+    game = { dayIndex, puzzleNum: dayIndex + 1, cats, seeds, rounds: [], practice: TEST_MODE || archive, archive };
   }
 
   function showStart(prog) {
-    $('start-sub').textContent = CAT_PARAM ? `Test: ${game.cats[0].id}` : TEST_MODE ? 'Test mode: random categories' : `Daily #${game.puzzleNum}`;
+    $('start-sub').textContent = CAT_PARAM ? `Test: ${game.cats[0].id}` : TEST_MODE ? 'Test mode: random categories'
+      : game.archive ? `Archive: puzzle #${game.puzzleNum}` : `Daily #${game.puzzleNum}`;
+    // Link to yesterday's ladder from today's start screen
+    const yday = $('yday'), showY = !TEST_MODE && !game.archive && game.dayIndex >= 1;
+    yday.style.display = showY ? '' : 'none';
+    if (showY) {
+      yday.href = `?day=${game.puzzleNum - 1}`;
+      yday.textContent = `Missed yesterday's? Play #${game.puzzleNum - 1}: ${catsForDay(game.dayIndex - 1)[0].title} →`;
+    }
     $('today-list').innerHTML = game.cats.map((c, i) => {
       const r = game.rounds[i];
       return `<li><span class="em">${c.emoji}</span><span>${esc(c.title)}</span>${r ? `<span class="done">${r.score}/${r.len}${r.cleared ? '⭐' : ''}</span>` : ''}</li>`;
@@ -1021,8 +1037,9 @@
 
   function boot() {
     newGame();
-    $('puzzle-num').innerHTML = TEST_MODE ? '<span class="test-badge">Test mode</span>' : `#${game.puzzleNum}`;
-    if (!TEST_MODE) {
+    $('puzzle-num').innerHTML = TEST_MODE ? '<span class="test-badge">Test mode</span>'
+      : game.archive ? `#${game.puzzleNum} <span class="test-badge">Archive</span>` : `#${game.puzzleNum}`;
+    if (!game.practice) {
       const done = loadHistory().find(e => e.dayIndex === game.dayIndex);
       if (done) { showResults(done); return; }
       const prog = lsGet(progressKey(game.dayIndex), null);
