@@ -219,6 +219,9 @@
     body:not(.mode-tap) .hint-tap { display: none; }
     body[data-state="missed"] .prompt-actions.after-miss { display: flex; }
     body[data-state="missed"] .prompt-hint { display: none; }
+    .free-note { font-size: 0.74rem; color: var(--good); margin-bottom: 6px; display: none; }
+    .free-note.show { display: block; animation: pop 260ms ease-out; }
+    body[data-state="missed"] .free-note { display: none; }
     .miss-msg { font-size: 0.9rem; line-height: 1.45; margin-top: 4px; display: none; }
     .miss-msg strong { color: var(--text); }
     body[data-state="missed"] .miss-msg { display: block; }
@@ -260,6 +263,18 @@
     }
     .chip.missed { border-color: var(--bad); }
     .chip .off { color: var(--text-dim); }
+    .chip.free { opacity: 0.55; border-style: dashed; }
+    .res-unlock {
+      margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; line-height: 1.5;
+      background: rgba(255,154,46,0.12); border: 1px solid var(--medium); text-align: center;
+    }
+    .hard-toggle {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-size: 0.85rem; color: var(--text-dim); margin: -4px 0 14px; cursor: pointer;
+    }
+    .hard-toggle input { accent-color: var(--medium); width: 16px; height: 16px; }
+    .hard-toggle strong { color: var(--text); }
+    .opt.locked { opacity: 0.5; cursor: default; }
     .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
     .stat-num { font-size: 1.35rem; font-weight: 800; }
     .stat-lbl { font-size: 0.62rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -388,6 +403,9 @@
         <span><i class="dot M"></i>Medium</span>
         <span><i class="dot H"></i>Hard</span>
       </div>
+      <label class="hard-toggle" id="start-hard" style="display:none">
+        <input type="checkbox" id="start-hard-cb"> <span>⚡ <strong>Hard mode</strong> — skip easy &amp; mastered countries</span>
+      </label>
       <button class="btn btn-primary btn-lg btn-block" id="btn-start">Start</button>
     </div>
   </div>
@@ -395,6 +413,7 @@
   <!-- PLAYING / MISSED -->
   <div class="panel" id="panel-playing">
     <div class="prompt" id="prompt">
+      <div class="free-note" id="free-note"></div>
       <div class="prompt-row">
         <div class="prompt-main">
           <div class="prompt-label"><span id="prompt-label-text">Find</span> <i class="dot" id="prompt-dot"></i></div>
@@ -433,6 +452,7 @@
         <div class="res-sub" id="res-sub"></div>
       </div>
       <div class="res-grid" id="res-grid"></div>
+      <div class="res-unlock" id="res-unlock" style="display:none">⚡ <strong>Hard mode unlocked!</strong> From tomorrow you can skip the easy countries and the ones you've mastered. Your score stays comparable with everyone else's.</div>
       <div class="btn-row">
         <button class="btn btn-primary" id="btn-share">Share</button>
         <button class="btn btn-secondary" id="btn-copy">Copy</button>
@@ -483,7 +503,7 @@
         <h3>Guessing</h3>
         <p><strong>Press &amp; hold</strong> (default): hold your finger still on a spot and a ring fills up — when it completes, that's your guess. Dragging or pinching cancels it, so you can explore freely.</p>
         <p><strong>Tap + confirm</strong>: tap to drop a pin, then hit Confirm. Switch modes in ⚙ Settings.</p>
-        <p>Tiny countries and island nations have a little wiggle room — get close and it counts.</p>
+        <p>Tiny countries and island nations have a little wiggle room if you tap the <strong>water</strong> nearby. Tapping a neighbor's land doesn't count. Zoom in for sharper imagery.</p>
       </div>
       <div class="modal-section">
         <h3>Difficulty</h3>
@@ -491,6 +511,12 @@
            <i class="dot M"></i> <strong>Medium</strong> — mid-size, findable<br>
            <i class="dot H"></i> <strong>Hard</strong> — small or tricky</p>
         <p>The run starts gentle and gets harder as you go. Your share grid shows the difficulty of every country you found.</p>
+      </div>
+      <div class="modal-section">
+        <h3>⚡ Hard mode</h3>
+        <p>Find 30 countries in one run and hard mode unlocks. Switch it on from the start screen or ⚙ Settings.</p>
+        <p>In hard mode every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without you tapping it. So is any country you've found <strong>5 times in a row</strong>. Miss it once and it goes back in the rotation.</p>
+        <p>Free countries still count toward your score and share grid, so your score is comparable with regular players'. You just spend your morning on the countries that are hard for you.</p>
       </div>
       <div class="modal-section">
         <h3>Feedback</h3>
@@ -516,6 +542,32 @@
           <input type="radio" name="mode" value="tap">
           <div><div class="opt-title">Tap + confirm</div><div class="opt-desc">Tap to drop a pin (tap again to move it), then press Confirm.</div></div>
         </label>
+      </div>
+      <div class="modal-section">
+        <h3>Difficulty</h3>
+        <label class="opt" id="opt-hard">
+          <input type="checkbox" id="settings-hard-cb">
+          <div><div class="opt-title">⚡ Hard mode</div><div class="opt-desc" id="hard-desc"></div></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- HARD MODE UNLOCKED -->
+  <div class="overlay" id="modal-hard">
+    <div class="modal">
+      <div class="modal-hdr">
+        <div class="modal-title">⚡ Hard mode unlocked</div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="modal-section">
+        <p>You've found 30 countries in a single run, so you can now <strong>skip the parts you already know</strong>.</p>
+        <p>In hard mode, every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without a tap. Any country you've found <strong>5 times in a row</strong> is free too (<span id="hard-mastered-n">0 countries</span> so far). Miss one and it goes back in the rotation.</p>
+        <p>Free countries still count toward your score and share grid, so your score stays comparable with regular players'. You can switch back any time in ⚙ Settings.</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-hard-on">Turn on hard mode</button>
+        <button class="btn btn-secondary" data-close>Not now</button>
       </div>
     </div>
   </div>
@@ -555,9 +607,16 @@
   const KM_TO_MI   = 0.621371;
   const MOVE_CANCEL_PX = 10;
   const SHARE_URL  = 'https://directional.global/maptapstreaks';
+  const HARD_UNLOCK = 30;   // find this many in one run to unlock hard mode
+  const MASTER_STREAK = 5;  // found this many times in a row = free in hard mode
 
   const SAT_TILES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg';
+  // Sentinel-2 imagery (10 m/px) fades in as you zoom, so islands and microstates are visible
+  const HIRES_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg';
   const ATLAS_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json';
+  // 1:10m outlines for island nations and microstates (1:50m drops most of the
+  // Maldives, Seychelles, Kiribati, …). Built by tools/maptapstreaks/build-small-10m.mjs.
+  const SMALL_URL = 'small-10m.json';
 
   // ═══════════════════════════════════════════════════════════════
   // COUNTRIES — [display name, tier, world-atlas name (if different)]
@@ -717,7 +776,7 @@
 
   const EARTH_KM = 6371;
   let ALL_FEATURES = []; // { name, geometry, bounds }
-  let TARGET_SHAPES = []; // per COUNTRIES index: { geometry, bounds, areaKm2, tolKm }
+  let TARGET_SHAPES = []; // per COUNTRIES index: { geometry, display, bounds, areaKm2 }
 
   // Insert points along long edges so d3's great-circle edges match the
   // straight lines MapLibre draws (e.g. the 49th parallel).
@@ -763,36 +822,46 @@
     return inBounds(lon, lat, shape.bounds) && d3.geoContains(shape.geometry, [lon, lat]);
   }
 
-  function distanceKm(shape, lon, lat) {
-    if (shapeContains(shape, lon, lat)) return 0;
-    let min = Infinity;
-    const visit = ring => ring.forEach(pt => { const d = d3.geoDistance(pt, [lon, lat]); if (d < min) min = d; });
+  // Distance from a point to the shape's nearest edge, and that edge point
+  function nearestOn(shape, lon, lat) {
+    if (shapeContains(shape, lon, lat)) return { km: 0, pt: [lon, lat] };
+    let min = Infinity, best = null;
+    const visit = ring => ring.forEach(p => { const d = d3.geoDistance(p, [lon, lat]); if (d < min) { min = d; best = p; } });
     const g = shape.geometry;
     if (g.type === 'Polygon') g.coordinates.forEach(visit);
     else g.coordinates.forEach(p => p.forEach(visit));
-    return min * EARTH_KM;
+    return { km: min * EARTH_KM, pt: best };
   }
 
+  // How close a near-miss has to be to count. Taps in open water get wiggle
+  // room (tiny islands are hard to hit, and outlines are generalized). Taps on
+  // some other country's land only get a sliver for border slop — tapping
+  // Switzerland is not finding Liechtenstein.
+  function waterTolKm(areaKm2) { return areaKm2 < 3000 ? 25 : areaKm2 < 30000 ? 15 : 8; }
+  function landTolKm(areaKm2)  { return areaKm2 < 3000 ? 4 : 2; }
+
   async function loadShapes() {
-    const topo = await (await fetch(ATLAS_URL)).json();
+    const [topo, small] = await Promise.all([
+      fetch(ATLAS_URL).then(r => r.json()),
+      fetch(SMALL_URL).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+    ]);
     const geoms = topo.objects.countries.geometries;
     const byName = {};
     geoms.forEach(g => byName[g.properties.name] = g);
 
     ALL_FEATURES = topojson.feature(topo, topo.objects.countries).features.map(f => {
-      const geometry = densify(f.geometry);
+      const geometry = densify(small[f.properties.name] || f.geometry);
       return { name: f.properties.name, geometry, display: forDisplay(geometry), bounds: d3.geoBounds(geometry) };
     });
 
     TARGET_SHAPES = COUNTRIES.map(c => {
       const parts = [c.atlas, ...(ALIASES[c.name] || [])].map(n => byName[n]).filter(Boolean);
       if (!parts.length) { console.warn('Missing atlas shape for', c.name); return null; }
-      const geometry = densify(parts.length > 1 ? topojson.merge(topo, parts) : topojson.feature(topo, parts[0]).geometry);
+      const raw = parts.length > 1 ? topojson.merge(topo, parts)
+        : small[c.atlas] || topojson.feature(topo, parts[0]).geometry;
+      const geometry = densify(raw);
       const areaKm2 = d3.geoArea(geometry) * EARTH_KM * EARTH_KM;
-      // Wiggle room for microstates and island nations
-      // (plus a few km for everyone, since 1:50m coastlines are generalized)
-      const tolKm = areaKm2 < 3000 ? 60 : areaKm2 < 30000 ? 35 : 8;
-      return { geometry, display: forDisplay(geometry), bounds: d3.geoBounds(geometry), areaKm2, tolKm };
+      return { geometry, display: forDisplay(geometry), bounds: d3.geoBounds(geometry), areaKm2 };
     });
   }
 
@@ -818,6 +887,7 @@
   const SETTINGS_KEY = 'maptapstreaks_settings';
   const progressKey  = d => `maptapstreaks_progress_${d}`;
   const postedKey    = d => `maptapstreaks_posted_v2_${d}`;
+  const HARD_INTRO_KEY = 'maptapstreaks_hard_intro_seen';
 
   function lsGet(k, fallback) {
     try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
@@ -853,8 +923,40 @@
     return streak;
   }
 
-  function getSettings() { return { mode: 'hold', ...lsGet(SETTINGS_KEY, {}) }; }
+  function getSettings() { return { mode: 'hold', hard: false, ...lsGet(SETTINGS_KEY, {}) }; }
   function saveSettings(s) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {} }
+
+  // ── Hard mode ──
+  // Unlocked by any stored run of 30+, so players who already hit it get it
+  // automatically. ?test&hard forces it on for testing.
+  function bestScore(beforeDay = Infinity) {
+    return loadHistory().filter(e => e.dayIndex < beforeDay).reduce((m, e) => Math.max(m, e.score || 0), 0);
+  }
+  function hardUnlocked() {
+    return (TEST_MODE && new URLSearchParams(location.search).has('hard')) || bestScore() >= HARD_UNLOCK;
+  }
+
+  // Per country: how many times in a row it's been found, oldest run → newest.
+  // Free rounds aren't attempts, so they don't touch the streak.
+  function countryStreaks(beforeDay = Infinity) {
+    const streak = {};
+    loadHistory().filter(e => e.dayIndex < beforeDay).map(normEntry)
+      .sort((a, b) => a.dayIndex - b.dayIndex)
+      .forEach(e => e.rounds.forEach(r => {
+        if (r.free) return;
+        streak[r.name] = r.mi === 0 ? (streak[r.name] || 0) + 1 : 0;
+      }));
+    return streak;
+  }
+  function masteredSet(beforeDay = Infinity) {
+    const st = countryStreaks(beforeDay);
+    return new Set(Object.keys(st).filter(n => st[n] >= MASTER_STREAK));
+  }
+  function masteredCount() {
+    const m = masteredSet();
+    return COUNTRIES.filter(c => c.tier !== 'E' && m.has(c.name)).length;
+  }
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
   // ═══════════════════════════════════════════════════════════════
   // UI HELPERS
@@ -908,15 +1010,24 @@
             type: 'raster', tiles: [SAT_TILES], tileSize: 256, maxzoom: 8,
             attribution: 'Imagery © NASA Blue Marble via GIBS',
           },
+          hires: {
+            type: 'raster', tiles: [HIRES_TILES], tileSize: 256, minzoom: 6, maxzoom: 14,
+            attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX (Copernicus Sentinel data 2020)',
+          },
           flash:  { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
           reveal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
           { id: 'sat', type: 'raster', source: 'sat' },
-          { id: 'reveal-fill', type: 'fill', source: 'reveal',
+          { id: 'hires', type: 'raster', source: 'hires', minzoom: 6,
+            paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6.5, 0, 8, 1] } },
+          { id: 'reveal-fill', type: 'fill', source: 'reveal', filter: ['!=', ['geometry-type'], 'LineString'],
             paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'fillOpacity'] } },
-          { id: 'reveal-line', type: 'line', source: 'reveal',
+          { id: 'reveal-line', type: 'line', source: 'reveal', filter: ['!=', ['geometry-type'], 'LineString'],
             paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-opacity': ['get', 'lineOpacity'] } },
+          { id: 'reveal-dash', type: 'line', source: 'reveal', filter: ['==', ['geometry-type'], 'LineString'],
+            layout: { 'line-cap': 'round' },
+            paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [1.5, 1.5], 'line-opacity': 0.9 } },
           { id: 'flash-fill', type: 'fill', source: 'flash',
             paint: { 'fill-color': '#4cdf8a', 'fill-opacity': 0 } },
           { id: 'flash-line', type: 'line', source: 'flash',
@@ -926,7 +1037,7 @@
       center: [12, 22],
       zoom: fitZoom(),
       minZoom: minZoomForViewport(),
-      maxZoom: 10,
+      maxZoom: 13,
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
@@ -944,16 +1055,19 @@
     return new Promise(res => map.on('load', res));
   }
 
-  // Outline that briefly shows the country you just found, then fades away
+  // Outline that briefly shows the country you just found, with a pin where
+  // you tapped (and a line to the border if it counted as close enough), then fades
   let flashAnim = 0;
   let flashMarker = null;
-  function flashCountry(geometry, ll) {
-    map.getSource('flash').setData({ type: 'Feature', geometry, properties: {} });
+  function flashCountry(geometry, ll, nearPt) {
+    const feats = [{ type: 'Feature', geometry, properties: {} }];
+    if (nearPt) feats.push(arcFeature([ll.lng, ll.lat], nearPt));
+    map.getSource('flash').setData({ type: 'FeatureCollection', features: feats });
     cancelAnimationFrame(flashAnim);
     if (flashMarker) flashMarker.remove();
     const pin = makePin('hit');
     flashMarker = new maplibregl.Marker({ element: pin }).setLngLat(ll).addTo(map);
-    const start = performance.now(), HOLD = 450, FADE = 900;
+    const start = performance.now(), HOLD = 1100, FADE = 900;
     const step = now => {
       const t = now - start;
       const k = t < HOLD ? 1 : Math.max(0, 1 - (t - HOLD) / FADE);
@@ -1108,6 +1222,28 @@
       : 'Press & hold on a spot until the ring fills to guess.';
     if (settings.mode !== 'tap') clearPin();
     cancelHold();
+    applyHard();
+  }
+
+  function applyHard() {
+    const unlocked = hardUnlocked();
+    const on = unlocked && settings.hard;
+    const cb = $('settings-hard-cb');
+    cb.checked = on; cb.disabled = !unlocked;
+    $('opt-hard').classList.toggle('sel', on);
+    $('opt-hard').classList.toggle('locked', !unlocked);
+    const midRun = game && game.rounds.length > 0 && !game.over;
+    $('hard-desc').innerHTML = !unlocked
+      ? `🔒 Find ${HARD_UNLOCK} countries in one run to unlock (your best: ${bestScore()}).`
+      : `Easy countries and any you've found ${MASTER_STREAK} times in a row are free. Your score stays comparable. `
+        + `<strong>${plural(masteredCount(), 'country', 'countries')}</strong> mastered so far.`
+        + (midRun ? ' Changes apply from your next run.' : '');
+    $('start-hard').style.display = unlocked && !midRun ? '' : 'none';
+    $('start-hard-cb').checked = on;
+  }
+
+  function setHard(on) {
+    settings.hard = !!on; saveSettings(settings); applyHard();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1115,8 +1251,9 @@
   // ═══════════════════════════════════════════════════════════════
 
   let game = null;
-  // { dayIndex, puzzleNum, seq, rounds: [{ i, mi, tapped }], accepting, over, lastMiss }
+  // { dayIndex, puzzleNum, seq, rounds: [{ i, mi, tapped, free? }], hard, accepting, over, lastMiss }
   // mi = miles off (0 = found). Score = rounds found; the run ends when misses use up MILE_BUDGET.
+  // Hard mode: easy and mastered countries are pushed as free finds (free: true) without a tap.
 
   function currentTarget() { return game.seq[game.rounds.length]; }
   function foundCount() { return game.rounds.filter(r => r.mi === 0).length; }
@@ -1125,18 +1262,19 @@
 
   function saveProgress() {
     if (TEST_MODE) return;
-    lsSet(progressKey(game.dayIndex), { rounds: game.rounds });
+    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, hard: game.hard });
   }
 
   function newGame() {
     const dayIndex = getDayIndex();
     const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31) : (SEED_BASE ^ (dayIndex * 2654435761)) >>> 0;
     const seq = buildSequence(seed).filter(i => TARGET_SHAPES[i]);
-    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], accepting: false, over: false, lastMiss: false };
+    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], hard: false, free: null, accepting: false, over: false, lastMiss: false };
     // Resume an in-progress run (refreshing doesn't give you a fresh try)
     const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex), null);
     if (prog && Array.isArray(prog.rounds)) game.rounds = prog.rounds.slice(0, seq.length);
     else if (prog && Array.isArray(prog.found)) game.rounds = prog.found.slice(0, seq.length).map(i => ({ i, mi: 0, tapped: null }));
+    if (prog && prog.hard) game.hard = true;
     return game;
   }
 
@@ -1153,7 +1291,30 @@
     if (animate) retrigger(txt, 'hit');
   }
 
+  // Hard mode: count free countries as found until we reach one to tap
+  function skipFree() {
+    const names = [];
+    if (!game.hard) return names;
+    if (!game.free) game.free = masteredSet(game.dayIndex);
+    while (game.rounds.length < game.seq.length) {
+      const i = currentTarget(), c = COUNTRIES[i];
+      if (c.tier !== 'E' && !game.free.has(c.name)) break;
+      game.rounds.push({ i, mi: 0, tapped: null, free: true });
+      names.push(c.name);
+    }
+    if (names.length) saveProgress();
+    return names;
+  }
+
   function showPrompt() {
+    const freed = skipFree();
+    const note = $('free-note');
+    if (freed.length) {
+      const list = freed.length > 4 ? freed.slice(0, 3).join(', ') + ` +${freed.length - 3} more` : freed.join(', ');
+      note.textContent = `⚡ +${freed.length} free · ${list}`;
+      retrigger(note, 'show');
+    } else note.classList.remove('show');
+    if (game.rounds.length >= game.seq.length) { game.accepting = false; finishGame(true); return; }
     const c = COUNTRIES[currentTarget()];
     const el = $('prompt-country');
     el.textContent = c.name;
@@ -1173,6 +1334,7 @@
   }
 
   function startPlaying() {
+    if (!game.rounds.length) { game.hard = hardUnlocked() && settings.hard; game.free = null; }
     stopSpin();
     clearMissReveal();
     clearFlash();
@@ -1186,31 +1348,34 @@
     game.accepting = false;
     const targetIdx = currentTarget();
     const shape = TARGET_SHAPES[targetIdx];
-    const d = distanceKm(shape, ll.lng, ll.lat);
+    const near = nearestOn(shape, ll.lng, ll.lat);
+    const d = near.km;
+    const hit = d > 0 ? whatIsAt(ll.lng, ll.lat) : null;
+    const tol = hit ? landTolKm(shape.areaKm2) : waterTolKm(shape.areaKm2);
 
-    if (d <= shape.tolKm) {
+    if (d <= tol) {
       game.rounds.push({ i: targetIdx, mi: 0, tapped: null });
       saveProgress();
-      flashCountry(shape.display, ll);
+      flashCountry(shape.display, ll, d > 0 ? near.pt : null);
       retrigger($('prompt'), 'flash-good');
       const sn = $('streak-num');
       sn.textContent = foundCount();
       retrigger(sn, 'bump');
       if (game.rounds.length >= game.seq.length) { setTimeout(() => finishGame(true), 900); return; }
       setTimeout(showPrompt, 650);
+      // (a hard-mode run can also end inside showPrompt if only free countries are left)
     } else {
-      const hit = whatIsAt(ll.lng, ll.lat);
       // Always cost at least 1 mile so a miss never reads as "0 mi off"
       const mi = Math.max(1, Math.round(d * KM_TO_MI));
       game.rounds.push({ i: targetIdx, mi, tapped: hit ? hit.name : null });
       game.over = milesUsed() >= MILE_BUDGET || game.rounds.length >= game.seq.length;
       game.lastMiss = true;
       saveProgress();
-      showMiss(ll, hit, targetIdx, mi);
+      showMiss(ll, hit, targetIdx, mi, near.pt);
     }
   }
 
-  function showMiss(ll, hit, targetIdx, mi) {
+  function showMiss(ll, hit, targetIdx, mi, nearPt) {
     const target = COUNTRIES[targetIdx];
     const shape = TARGET_SHAPES[targetIdx];
     const feats = [];
@@ -1219,6 +1384,7 @@
       feats.push({ type: 'Feature', geometry: g, properties: { color: '#ffffff', fillOpacity: 0.08, width: 1.5, lineOpacity: 0.6 } });
     }
     feats.push({ type: 'Feature', geometry: shape.display, properties: { color: '#ff5a5a', fillOpacity: 0.35, width: 2.5, lineOpacity: 1 } });
+    if (nearPt) feats.push(arcFeature([ll.lng, ll.lat], nearPt));
     setReveal(feats);
     if (missMarker) missMarker.remove();
     missMarker = new maplibregl.Marker({ element: makePin('miss') }).setLngLat(ll).addTo(map);
@@ -1251,20 +1417,34 @@
     padForCard($('prompt'));
   }
 
-  // Fly to the missed country; keep the tap in frame too if it was nearby
+  // Dashed great-circle line from the tap to the nearest edge of the target
+  function arcFeature(a, b) {
+    const interp = d3.geoInterpolate(a, b), coords = [];
+    for (let k = 0; k <= 48; k++) {
+      const p = interp(k / 48);
+      if (coords.length) { // keep longitudes continuous across the antimeridian
+        const prev = coords[coords.length - 1][0];
+        while (p[0] - prev > 180) p[0] -= 360;
+        while (p[0] - prev < -180) p[0] += 360;
+      }
+      coords.push(p);
+    }
+    return { type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} };
+  }
+
+  // Fly to the missed country with your tap in frame too, so you can see how far off it was
   function focusOn(shape, ll) {
     const b = shape.bounds;
     let w = b[0][0], e = b[1][0];
     if (w > e) e += 360; // crosses the antimeridian
     let s = b[0][1], n = b[1][1];
     let lng = ll.lng;
-    if (lng < w - 180) lng += 360;
-    if (lng > e + 180) lng -= 360;
-    const W = Math.min(w, lng), E = Math.max(e, lng), S = Math.min(s, ll.lat), N = Math.max(n, ll.lat);
-    if (E - W < 50 && N - S < 35) { w = W; e = E; s = S; n = N; }
+    while (lng < (w + e) / 2 - 180) lng += 360;
+    while (lng > (w + e) / 2 + 180) lng -= 360;
+    w = Math.min(w, lng); e = Math.max(e, lng); s = Math.min(s, ll.lat); n = Math.max(n, ll.lat);
     map.fitBounds([[w, s], [e, n]], {
       padding: { top: 80, bottom: 60, left: 40, right: 40 },
-      maxZoom: 5.5, duration: 1400,
+      maxZoom: 8, duration: 1400,
     });
   }
 
@@ -1286,10 +1466,16 @@
       milesUsed: milesUsed(),
       perfect: !!perfect,
     };
+    if (game.hard) {
+      entry.hard = true;
+      entry.rounds.forEach((r, k) => { if (game.rounds[k].free) r.free = true; });
+    }
+    entry.unlockedHard = entry.score >= HARD_UNLOCK && bestScore(game.dayIndex) < HARD_UNLOCK;
     game._entry = entry; // test mode doesn't save, so "See results" reads it from here
+    game.over = true;
     saveResult(entry);
     lsDel(progressKey(game.dayIndex));
-    postScore(game.dayIndex, entry.score);
+    game.posting = postScore(game.dayIndex, entry.score);
     if (!deferShow) showResults(entry);
   }
 
@@ -1371,15 +1557,19 @@
     let sub = SUBS[0][1];
     SUBS.forEach(([n, s]) => { if (entry.score >= n) sub = s; });
     const misses = entry.rounds.filter(r => r.mi > 0);
-    $('res-sub').textContent = entry.perfect && !misses.length ? 'You found every single country. Wow.'
-      : misses.length ? `${sub} Misses: ${missList(misses)}.` : sub;
+    const nFree = entry.rounds.filter(r => r.free).length;
+    $('res-sub').textContent = (entry.perfect && !misses.length ? 'You found every single country. Wow.'
+      : misses.length ? `${sub} Misses: ${missList(misses)}.` : sub)
+      + (entry.hard ? ` ⚡ Hard mode: ${nFree} free.` : '');
+    $('res-unlock').style.display = entry.unlockedHard ? '' : 'none';
     $('res-grid').textContent = squaresFor(entry);
 
     const list = $('found-list');
     list.innerHTML = '';
     entry.rounds.forEach(r => {
       const chip = document.createElement('span');
-      chip.className = 'chip' + (r.mi > 0 ? ' missed' : '');
+      chip.className = 'chip' + (r.mi > 0 ? ' missed' : '') + (r.free ? ' free' : '');
+      if (r.free) chip.title = 'Free in hard mode';
       chip.innerHTML = (r.mi > 0 ? '❌ ' : '') + `<i class="dot ${r.tier}"></i>${escapeHtml(r.name)}`
         + (r.mi > 0
           ? ` <span class="off">(${[r.tapped && 'tapped ' + escapeHtml(r.tapped), fmtMi(r.mi) + ' off'].filter(Boolean).join(', ')})</span>`
@@ -1400,7 +1590,7 @@
     $('next-in').style.display = TEST_MODE ? 'none' : '';
     $('btn-view-map').style.display = game && game.lastMiss ? '' : 'none';
 
-    loadCommunityStats(entry.dayIndex, entry.score);
+    loadCommunityStats(entry.dayIndex, entry.score, game && game.dayIndex === entry.dayIndex ? game.posting : null);
     setState('result');
   }
 
@@ -1442,8 +1632,8 @@
   ];
 
   function postScore(dayIndex, score) {
-    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex), false)) return;
-    fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex), false)) return Promise.resolve();
+    return fetch(`${SUPABASE_URL}/rest/v1/scores`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1455,10 +1645,11 @@
     }).then(r => { if (r.ok) lsSet(postedKey(dayIndex), true); }).catch(() => {});
   }
 
-  async function loadCommunityStats(dayIndex, myScore) {
+  async function loadCommunityStats(dayIndex, myScore, posting) {
     const wrap = $('community');
     if (!SUPABASE_URL || TEST_MODE) { wrap.style.display = 'none'; return; }
     try {
+      await posting; // so today's fetch includes your own row
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex + STATS_DAY_OFFSET}&select=grade`,
         { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
@@ -1478,11 +1669,16 @@
           <div class="community-pct">${pct}% (${n})</div>`;
         chart.appendChild(row);
       });
-      const others = scores.length - 1;
-      const beat = scores.filter(s => s < myScore).length;
-      $('community-note').textContent = others > 0
-        ? `${scores.length} players today · you beat ${Math.round(beat / scores.length * 100)}% of them`
-        : `${scores.length} player today`;
+      // Compare against everyone else: drop your own row, so the top score beats 100%
+      const others = scores.slice();
+      if (lsGet(postedKey(dayIndex), false)) {
+        const mine = others.indexOf(myScore);
+        if (mine >= 0) others.splice(mine, 1);
+      }
+      const beat = others.filter(s => s < myScore).length;
+      $('community-note').textContent = others.length > 0
+        ? `${scores.length} players today · you beat ${Math.round(beat / others.length * 100)}% of the others`
+        : `${scores.length === 1 ? 'Just you' : plural(scores.length, 'player')} so far today`;
       wrap.style.display = '';
     } catch {
       wrap.style.display = 'none';
@@ -1497,7 +1693,14 @@
     const resumed = game.rounds.length > 0;
     $('start-sub').textContent = TEST_MODE ? 'Practice mode' : `Daily puzzle #${game.puzzleNum}`;
     $('btn-start').textContent = resumed ? `Resume (${foundCount()} found · ${fmtMi(milesLeft())} left)` : 'Start';
+    applyHard();
     setState('start');
+    // Players who've hit 30 (now or before this shipped) get told about hard mode once
+    if (!TEST_MODE && hardUnlocked() && !lsGet(HARD_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
+      lsSet(HARD_INTRO_KEY, true);
+      $('hard-mastered-n').textContent = plural(masteredCount(), 'country', 'countries');
+      openModal('modal-hard');
+    }
     const card = document.querySelector('.start-card');
     padForCard(card, false);
     map.jumpTo({ zoom: fitZoom(innerHeight - card.getBoundingClientRect().height - 90) });
@@ -1520,6 +1723,9 @@
     document.querySelectorAll('#modal-settings input[name=mode]').forEach(inp => {
       inp.addEventListener('change', () => { settings.mode = inp.value; saveSettings(settings); applyMode(); });
     });
+    $('settings-hard-cb').addEventListener('change', e => setHard(e.target.checked));
+    $('start-hard-cb').addEventListener('change', e => setHard(e.target.checked));
+    $('btn-hard-on').onclick = () => { setHard(true); closeModal('modal-hard'); };
 
     $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(); };
     $('btn-see-results').onclick = () => showResults(game._entry);
