@@ -265,15 +265,27 @@
     .chip .off { color: var(--text-dim); }
     .chip.free { opacity: 0.55; border-style: dashed; }
     .res-unlock {
-      margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; line-height: 1.5;
-      background: rgba(255,154,46,0.12); border: 1px solid var(--medium); text-align: center;
+      margin: 0 0 16px; padding: 14px 14px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.5;
+      background: linear-gradient(135deg, rgba(255,154,46,0.22), rgba(255,77,77,0.14));
+      border: 1px solid var(--medium); text-align: center;
+      box-shadow: 0 0 24px rgba(255,154,46,0.25);
+      animation: unlock-in 600ms cubic-bezier(.2,1.4,.4,1);
     }
-    .hard-toggle {
+    .res-unlock .ru-title { font-size: 1.15rem; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+    .res-unlock .ru-when {
+      display: inline-block; margin: 2px 0 8px; padding: 3px 10px; border-radius: 999px;
+      background: var(--medium); color: #1a1205; font-size: 0.72rem; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .res-unlock p { color: var(--text-dim); }
+    @keyframes unlock-in { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+    #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
+    .expert-toggle {
       display: flex; align-items: center; justify-content: center; gap: 8px;
       font-size: 0.85rem; color: var(--text-dim); margin: -4px 0 14px; cursor: pointer;
     }
-    .hard-toggle input { accent-color: var(--medium); width: 16px; height: 16px; }
-    .hard-toggle strong { color: var(--text); }
+    .expert-toggle input { accent-color: var(--medium); width: 16px; height: 16px; }
+    .expert-toggle strong { color: var(--text); }
     .opt.locked { opacity: 0.5; cursor: default; }
     .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
     .stat-num { font-size: 1.35rem; font-weight: 800; }
@@ -403,8 +415,8 @@
         <span><i class="dot M"></i>Medium</span>
         <span><i class="dot H"></i>Hard</span>
       </div>
-      <label class="hard-toggle" id="start-hard" style="display:none">
-        <input type="checkbox" id="start-hard-cb"> <span>⚡ <strong>Hard mode</strong> — skip easy &amp; mastered countries</span>
+      <label class="expert-toggle" id="start-expert" style="display:none">
+        <input type="checkbox" id="start-expert-cb"> <span>⚡ <strong>Expert mode</strong> — skip easy &amp; mastered countries</span>
       </label>
       <button class="btn btn-primary btn-lg btn-block" id="btn-start">Start</button>
     </div>
@@ -452,7 +464,11 @@
         <div class="res-sub" id="res-sub"></div>
       </div>
       <div class="res-grid" id="res-grid"></div>
-      <div class="res-unlock" id="res-unlock" style="display:none">⚡ <strong>Hard mode unlocked!</strong> From tomorrow you can skip the easy countries and the ones you've mastered. Your score stays comparable with everyone else's.</div>
+      <div class="res-unlock" id="res-unlock" style="display:none">
+        <div class="ru-title">⚡ Expert mode unlocked!</div>
+        <div class="ru-when">Starts tomorrow</div>
+        <p>From tomorrow's puzzle you can skip the <strong>easy countries</strong> and any you've found <strong>5 times in a row</strong>. They still count as found, so your score stays comparable with everyone else's. Turn it on from the start screen.</p>
+      </div>
       <div class="btn-row">
         <button class="btn btn-primary" id="btn-share">Share</button>
         <button class="btn btn-secondary" id="btn-copy">Copy</button>
@@ -513,9 +529,9 @@
         <p>The run starts gentle and gets harder as you go. Your share grid shows the difficulty of every country you found.</p>
       </div>
       <div class="modal-section">
-        <h3>⚡ Hard mode</h3>
-        <p>Find 30 countries in one run and hard mode unlocks. Switch it on from the start screen or ⚙ Settings.</p>
-        <p>In hard mode every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without you tapping it. So is any country you've found <strong>5 times in a row</strong>. Miss it once and it goes back in the rotation.</p>
+        <h3>⚡ Expert mode</h3>
+        <p>Find 30 countries in one run and expert mode unlocks. Switch it on from the start screen or ⚙ Settings.</p>
+        <p>In expert mode every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without you tapping it. So is any country you've found <strong>5 times in a row</strong>. Miss it once and it goes back in the rotation.</p>
         <p>Free countries still count toward your score and share grid, so your score is comparable with regular players'. You just spend your morning on the countries that are hard for you.</p>
       </div>
       <div class="modal-section">
@@ -545,28 +561,28 @@
       </div>
       <div class="modal-section">
         <h3>Difficulty</h3>
-        <label class="opt" id="opt-hard">
-          <input type="checkbox" id="settings-hard-cb">
-          <div><div class="opt-title">⚡ Hard mode</div><div class="opt-desc" id="hard-desc"></div></div>
+        <label class="opt" id="opt-expert">
+          <input type="checkbox" id="settings-expert-cb">
+          <div><div class="opt-title">⚡ Expert mode</div><div class="opt-desc" id="expert-desc"></div></div>
         </label>
       </div>
     </div>
   </div>
 
-  <!-- HARD MODE UNLOCKED -->
-  <div class="overlay" id="modal-hard">
+  <!-- EXPERT MODE UNLOCKED -->
+  <div class="overlay" id="modal-expert">
     <div class="modal">
       <div class="modal-hdr">
-        <div class="modal-title">⚡ Hard mode unlocked</div>
+        <div class="modal-title">⚡ Expert mode unlocked</div>
         <button class="modal-close" data-close>✕</button>
       </div>
       <div class="modal-section">
         <p>You've found 30 countries in a single run, so you can now <strong>skip the parts you already know</strong>.</p>
-        <p>In hard mode, every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without a tap. Any country you've found <strong>5 times in a row</strong> is free too (<span id="hard-mastered-n">0 countries</span> so far). Miss one and it goes back in the rotation.</p>
+        <p>In expert mode, every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without a tap. Any country you've found <strong>5 times in a row</strong> is free too (<span id="expert-mastered-n">0 countries</span> so far). Miss one and it goes back in the rotation.</p>
         <p>Free countries still count toward your score and share grid, so your score stays comparable with regular players'. You can switch back any time in ⚙ Settings.</p>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" id="btn-hard-on">Turn on hard mode</button>
+        <button class="btn btn-primary" id="btn-expert-on">Turn on expert mode</button>
         <button class="btn btn-secondary" data-close>Not now</button>
       </div>
     </div>
@@ -584,6 +600,7 @@
   </div>
 
   <div id="toast"></div>
+  <canvas id="fireworks" style="display:none"></canvas>
 
 <script>
   // ═══════════════════════════════════════════════════════════════
@@ -607,8 +624,8 @@
   const KM_TO_MI   = 0.621371;
   const MOVE_CANCEL_PX = 10;
   const SHARE_URL  = 'https://directional.global/maptapstreaks';
-  const HARD_UNLOCK = 30;   // find this many in one run to unlock hard mode
-  const MASTER_STREAK = 5;  // found this many times in a row = free in hard mode
+  const EXPERT_UNLOCK = 30;   // find this many in one run to unlock expert mode
+  const MASTER_STREAK = 5;  // found this many times in a row = free in expert mode
 
   const SAT_TILES = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg';
   // Sentinel-2 imagery (10 m/px) fades in as you zoom, so islands and microstates are visible
@@ -887,7 +904,7 @@
   const SETTINGS_KEY = 'maptapstreaks_settings';
   const progressKey  = d => `maptapstreaks_progress_${d}`;
   const postedKey    = d => `maptapstreaks_posted_v2_${d}`;
-  const HARD_INTRO_KEY = 'maptapstreaks_hard_intro_seen';
+  const EXPERT_INTRO_KEY = 'maptapstreaks_hard_intro_seen'; // key predates the rename
 
   function lsGet(k, fallback) {
     try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
@@ -923,17 +940,22 @@
     return streak;
   }
 
-  function getSettings() { return { mode: 'hold', hard: false, ...lsGet(SETTINGS_KEY, {}) }; }
+  function getSettings() {
+    const s = { mode: 'hold', ...lsGet(SETTINGS_KEY, {}) };
+    s.expert = !!(s.expert ?? s.hard); // shipped as "hard mode" on Dec 3
+    delete s.hard;
+    return s;
+  }
   function saveSettings(s) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {} }
 
-  // ── Hard mode ──
+  // ── Expert mode ──
   // Unlocked by any stored run of 30+, so players who already hit it get it
-  // automatically. ?test&hard forces it on for testing.
+  // automatically. ?test&expert forces it on for testing.
   function bestScore(beforeDay = Infinity) {
     return loadHistory().filter(e => e.dayIndex < beforeDay).reduce((m, e) => Math.max(m, e.score || 0), 0);
   }
-  function hardUnlocked() {
-    return (TEST_MODE && new URLSearchParams(location.search).has('hard')) || bestScore() >= HARD_UNLOCK;
+  function expertUnlocked() {
+    return (TEST_MODE && ['expert', 'hard'].some(k => new URLSearchParams(location.search).has(k))) || bestScore() >= EXPERT_UNLOCK;
   }
 
   // Per country: how many times in a row it's been found, oldest run → newest.
@@ -1222,28 +1244,28 @@
       : 'Press & hold on a spot until the ring fills to guess.';
     if (settings.mode !== 'tap') clearPin();
     cancelHold();
-    applyHard();
+    applyExpert();
   }
 
-  function applyHard() {
-    const unlocked = hardUnlocked();
-    const on = unlocked && settings.hard;
-    const cb = $('settings-hard-cb');
+  function applyExpert() {
+    const unlocked = expertUnlocked();
+    const on = unlocked && settings.expert;
+    const cb = $('settings-expert-cb');
     cb.checked = on; cb.disabled = !unlocked;
-    $('opt-hard').classList.toggle('sel', on);
-    $('opt-hard').classList.toggle('locked', !unlocked);
+    $('opt-expert').classList.toggle('sel', on);
+    $('opt-expert').classList.toggle('locked', !unlocked);
     const midRun = game && game.rounds.length > 0 && !game.over;
-    $('hard-desc').innerHTML = !unlocked
-      ? `🔒 Find ${HARD_UNLOCK} countries in one run to unlock (your best: ${bestScore()}).`
+    $('expert-desc').innerHTML = !unlocked
+      ? `🔒 Find ${EXPERT_UNLOCK} countries in one run to unlock (your best: ${bestScore()}).`
       : `Easy countries and any you've found ${MASTER_STREAK} times in a row are free. Your score stays comparable. `
         + `<strong>${plural(masteredCount(), 'country', 'countries')}</strong> mastered so far.`
         + (midRun ? ' Changes apply from your next run.' : '');
-    $('start-hard').style.display = unlocked && !midRun ? '' : 'none';
-    $('start-hard-cb').checked = on;
+    $('start-expert').style.display = unlocked && !midRun ? '' : 'none';
+    $('start-expert-cb').checked = on;
   }
 
-  function setHard(on) {
-    settings.hard = !!on; saveSettings(settings); applyHard();
+  function setExpert(on) {
+    settings.expert = !!on; saveSettings(settings); applyExpert();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1251,9 +1273,9 @@
   // ═══════════════════════════════════════════════════════════════
 
   let game = null;
-  // { dayIndex, puzzleNum, seq, rounds: [{ i, mi, tapped, free? }], hard, accepting, over, lastMiss }
+  // { dayIndex, puzzleNum, seq, rounds: [{ i, mi, tapped, free? }], expert, accepting, over, lastMiss }
   // mi = miles off (0 = found). Score = rounds found; the run ends when misses use up MILE_BUDGET.
-  // Hard mode: easy and mastered countries are pushed as free finds (free: true) without a tap.
+  // Expert mode: easy and mastered countries are pushed as free finds (free: true) without a tap.
 
   function currentTarget() { return game.seq[game.rounds.length]; }
   function foundCount() { return game.rounds.filter(r => r.mi === 0).length; }
@@ -1262,19 +1284,19 @@
 
   function saveProgress() {
     if (TEST_MODE) return;
-    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, hard: game.hard });
+    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, expert: game.expert });
   }
 
   function newGame() {
     const dayIndex = getDayIndex();
     const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31) : (SEED_BASE ^ (dayIndex * 2654435761)) >>> 0;
     const seq = buildSequence(seed).filter(i => TARGET_SHAPES[i]);
-    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], hard: false, free: null, accepting: false, over: false, lastMiss: false };
+    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, free: null, accepting: false, over: false, lastMiss: false };
     // Resume an in-progress run (refreshing doesn't give you a fresh try)
     const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex), null);
     if (prog && Array.isArray(prog.rounds)) game.rounds = prog.rounds.slice(0, seq.length);
     else if (prog && Array.isArray(prog.found)) game.rounds = prog.found.slice(0, seq.length).map(i => ({ i, mi: 0, tapped: null }));
-    if (prog && prog.hard) game.hard = true;
+    if (prog && (prog.expert || prog.hard)) game.expert = true;
     return game;
   }
 
@@ -1291,10 +1313,10 @@
     if (animate) retrigger(txt, 'hit');
   }
 
-  // Hard mode: count free countries as found until we reach one to tap
+  // Expert mode: count free countries as found until we reach one to tap
   function skipFree() {
     const names = [];
-    if (!game.hard) return names;
+    if (!game.expert) return names;
     if (!game.free) game.free = masteredSet(game.dayIndex);
     while (game.rounds.length < game.seq.length) {
       const i = currentTarget(), c = COUNTRIES[i];
@@ -1334,7 +1356,7 @@
   }
 
   function startPlaying() {
-    if (!game.rounds.length) { game.hard = hardUnlocked() && settings.hard; game.free = null; }
+    if (!game.rounds.length) { game.expert = expertUnlocked() && settings.expert; game.free = null; }
     stopSpin();
     clearMissReveal();
     clearFlash();
@@ -1363,7 +1385,7 @@
       retrigger(sn, 'bump');
       if (game.rounds.length >= game.seq.length) { setTimeout(() => finishGame(true), 900); return; }
       setTimeout(showPrompt, 650);
-      // (a hard-mode run can also end inside showPrompt if only free countries are left)
+      // (a expert-mode run can also end inside showPrompt if only free countries are left)
     } else {
       // Always cost at least 1 mile so a miss never reads as "0 mi off"
       const mi = Math.max(1, Math.round(d * KM_TO_MI));
@@ -1466,11 +1488,11 @@
       milesUsed: milesUsed(),
       perfect: !!perfect,
     };
-    if (game.hard) {
-      entry.hard = true;
+    if (game.expert) {
+      entry.expert = true;
       entry.rounds.forEach((r, k) => { if (game.rounds[k].free) r.free = true; });
     }
-    entry.unlockedHard = entry.score >= HARD_UNLOCK && bestScore(game.dayIndex) < HARD_UNLOCK;
+    entry.unlockedExpert = entry.score >= EXPERT_UNLOCK && bestScore(game.dayIndex) < EXPERT_UNLOCK;
     game._entry = entry; // test mode doesn't save, so "See results" reads it from here
     game.over = true;
     saveResult(entry);
@@ -1560,8 +1582,13 @@
     const nFree = entry.rounds.filter(r => r.free).length;
     $('res-sub').textContent = (entry.perfect && !misses.length ? 'You found every single country. Wow.'
       : misses.length ? `${sub} Misses: ${missList(misses)}.` : sub)
-      + (entry.hard ? ` ⚡ Hard mode: ${nFree} free.` : '');
-    $('res-unlock').style.display = entry.unlockedHard ? '' : 'none';
+      + (entry.expert || entry.hard ? ` ⚡ Expert mode: ${nFree} free.` : '');
+    const unlocked = entry.unlockedExpert || entry.unlockedHard; // older name
+    $('res-unlock').style.display = unlocked ? '' : 'none';
+    if (unlocked && game && raw === game._entry && !game.celebrated) { // just finished, not a reload
+      game.celebrated = true;
+      setTimeout(fireworks, 350);
+    }
     $('res-grid').textContent = squaresFor(entry);
 
     const list = $('found-list');
@@ -1569,7 +1596,7 @@
     entry.rounds.forEach(r => {
       const chip = document.createElement('span');
       chip.className = 'chip' + (r.mi > 0 ? ' missed' : '') + (r.free ? ' free' : '');
-      if (r.free) chip.title = 'Free in hard mode';
+      if (r.free) chip.title = 'Free in expert mode';
       chip.innerHTML = (r.mi > 0 ? '❌ ' : '') + `<i class="dot ${r.tier}"></i>${escapeHtml(r.name)}`
         + (r.mi > 0
           ? ` <span class="off">(${[r.tapped && 'tapped ' + escapeHtml(r.tapped), fmtMi(r.mi) + ' off'].filter(Boolean).join(', ')})</span>`
@@ -1592,6 +1619,59 @@
 
     loadCommunityStats(entry.dayIndex, entry.score, game && game.dayIndex === entry.dayIndex ? game.posting : null);
     setState('result');
+  }
+
+  // Celebration when a run unlocks expert mode
+  function fireworks(ms = 4200) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = $('fireworks'), ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1;
+    cv.style.display = 'block';
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    ctx.scale(dpr, dpr);
+    const COLORS = ['#ff9a2e', '#ffd34d', '#ff4d4d', '#4cdf8a', '#4f9cff', '#ffffff', '#c77dff'];
+    const rockets = [], sparks = [];
+    const W = innerWidth, H = innerHeight, start = performance.now();
+    let launched = 0, last = start;
+    const launch = () => rockets.push({
+      x: W * (0.15 + Math.random() * 0.7), y: H, vx: (Math.random() - 0.5) * 60,
+      vy: -(H * (0.9 + Math.random() * 0.35)), top: H * (0.12 + Math.random() * 0.3),
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    });
+    const burst = r => {
+      const n = 70 + Math.floor(Math.random() * 40), speed = 120 + Math.random() * 140;
+      const alt = COLORS[Math.floor(Math.random() * COLORS.length)];
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + Math.random() * 0.2, v = speed * (0.55 + Math.random() * 0.45);
+        sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1,
+          decay: 0.55 + Math.random() * 0.4, color: Math.random() < 0.75 ? r.color : alt });
+      }
+    };
+    const step = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const t = now - start;
+      while (launched < 9 && t > launched * 380) { launch(); if (launched % 3 === 1) launch(); launched++; }
+      ctx.clearRect(0, 0, W, H);
+      for (let k = rockets.length - 1; k >= 0; k--) {
+        const r = rockets[k];
+        r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 380 * dt;
+        ctx.fillStyle = r.color; ctx.globalAlpha = 1;
+        ctx.fillRect(r.x - 1.5, r.y - 6, 3, 10);
+        if (r.y <= r.top || r.vy >= 0) { burst(r); rockets.splice(k, 1); }
+      }
+      for (let k = sparks.length - 1; k >= 0; k--) {
+        const p = sparks[k];
+        p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) + 90 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= p.decay * dt;
+        if (p.life <= 0) { sparks.splice(k, 1); continue; }
+        ctx.globalAlpha = Math.min(1, p.life * 1.4);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (t < ms || rockets.length || sparks.length) requestAnimationFrame(step);
+      else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; }
+    };
+    requestAnimationFrame(step);
   }
 
   function tickCountdown() {
@@ -1693,13 +1773,13 @@
     const resumed = game.rounds.length > 0;
     $('start-sub').textContent = TEST_MODE ? 'Practice mode' : `Daily puzzle #${game.puzzleNum}`;
     $('btn-start').textContent = resumed ? `Resume (${foundCount()} found · ${fmtMi(milesLeft())} left)` : 'Start';
-    applyHard();
+    applyExpert();
     setState('start');
-    // Players who've hit 30 (now or before this shipped) get told about hard mode once
-    if (!TEST_MODE && hardUnlocked() && !lsGet(HARD_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
-      lsSet(HARD_INTRO_KEY, true);
-      $('hard-mastered-n').textContent = plural(masteredCount(), 'country', 'countries');
-      openModal('modal-hard');
+    // Players who've hit 30 (now or before this shipped) get told about expert mode once
+    if (!TEST_MODE && expertUnlocked() && !lsGet(EXPERT_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
+      lsSet(EXPERT_INTRO_KEY, true);
+      $('expert-mastered-n').textContent = plural(masteredCount(), 'country', 'countries');
+      openModal('modal-expert');
     }
     const card = document.querySelector('.start-card');
     padForCard(card, false);
@@ -1723,9 +1803,9 @@
     document.querySelectorAll('#modal-settings input[name=mode]').forEach(inp => {
       inp.addEventListener('change', () => { settings.mode = inp.value; saveSettings(settings); applyMode(); });
     });
-    $('settings-hard-cb').addEventListener('change', e => setHard(e.target.checked));
-    $('start-hard-cb').addEventListener('change', e => setHard(e.target.checked));
-    $('btn-hard-on').onclick = () => { setHard(true); closeModal('modal-hard'); };
+    $('settings-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
+    $('start-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
+    $('btn-expert-on').onclick = () => { setExpert(true); closeModal('modal-expert'); };
 
     $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(); };
     $('btn-see-results').onclick = () => showResults(game._entry);
