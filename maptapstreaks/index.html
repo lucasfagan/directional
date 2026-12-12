@@ -280,13 +280,15 @@
     .res-unlock p { color: var(--text-dim); }
     @keyframes unlock-in { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
     #fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
-    .expert-toggle {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      font-size: 0.85rem; color: var(--text-dim); margin: -4px 0 14px; cursor: pointer;
+    .start-note { font-size: 0.78rem; color: var(--text-dim); line-height: 1.45; margin-top: 6px; }
+    .start-note:empty { display: none; }
+    .start-note strong { color: var(--text); }
+    #start-hard { margin-top: 14px; }
+    .new-badge {
+      display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; vertical-align: 1px;
+      background: var(--medium); color: #1a1205; font-size: 0.62rem; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
     }
-    .expert-toggle input { accent-color: var(--medium); width: 16px; height: 16px; }
-    .expert-toggle + .expert-toggle { margin-top: -8px; }
-    .expert-toggle strong { color: var(--text); }
     .opt.locked { opacity: 0.5; cursor: default; }
     .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
     .stat-num { font-size: 1.35rem; font-weight: 800; }
@@ -416,13 +418,12 @@
         <span><i class="dot M"></i>Medium</span>
         <span><i class="dot H"></i>Hard</span>
       </div>
-      <label class="expert-toggle" id="start-expert" style="display:none">
-        <input type="checkbox" id="start-expert-cb"> <span>⚡ <strong>Expert mode</strong> — skip easy &amp; mastered countries</span>
-      </label>
-      <label class="expert-toggle" id="start-blackout">
-        <input type="checkbox" id="start-blackout-cb"> <span>🌑 <strong>Hard mode</strong> — continents go dark</span>
-      </label>
-      <button class="btn btn-primary btn-lg btn-block" id="btn-start">Start</button>
+      <button class="btn btn-primary btn-lg btn-block" id="btn-start">Play</button>
+      <div class="start-note" id="start-expert-note"></div>
+      <div id="start-hard">
+        <button class="btn btn-secondary btn-block" id="btn-start-hard">🌑 Play hard mode <span class="new-badge">New</span></button>
+        <div class="start-note">The continent each country is on goes dark, so you have to find it from the rest of the map.</div>
+      </div>
     </div>
   </div>
 
@@ -471,7 +472,7 @@
       <div class="res-unlock" id="res-unlock" style="display:none">
         <div class="ru-title">⚡ Expert mode unlocked!</div>
         <div class="ru-when">Starts tomorrow</div>
-        <p>From tomorrow's puzzle you can skip the <strong>easy countries</strong> and any you've found <strong>5 times in a row</strong>. They still count as found, so your score stays comparable with everyone else's. Turn it on from the start screen.</p>
+        <p>From tomorrow's puzzle you can skip the <strong>easy countries</strong> and any you've found <strong>5 times in a row</strong>. They still count as found, so your score stays comparable with everyone else's. You'll find it in ⚙ Settings.</p>
       </div>
       <div class="btn-row">
         <button class="btn btn-primary" id="btn-share">Share</button>
@@ -534,14 +535,14 @@
       </div>
       <div class="modal-section">
         <h3>⚡ Expert mode</h3>
-        <p>Find 30 countries in one run and expert mode unlocks. Switch it on from the start screen or ⚙ Settings.</p>
+        <p>Find 30 countries in one run and expert mode unlocks. Switch it on or off in ⚙ Settings.</p>
         <p>In expert mode every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without you tapping it. So is any country you've found <strong>5 times in a row</strong>. Miss it once and it goes back in the rotation.</p>
         <p>Free countries still count toward your score, so it's comparable with regular players'. Your share grid shows them as ✳️. You just spend your morning on the countries that are hard for you.</p>
       </div>
       <div class="modal-section">
         <h3>🌑 Hard mode</h3>
         <p>The continent each country is on <strong>goes dark</strong>, satellite imagery and all. Work out where it is from the continents you can still see.</p>
-        <p>For every 5 countries you find, <strong>another continent goes dark</strong>, until there's only one left to navigate by. Turn it on from the start screen or ⚙ Settings.</p>
+        <p>For every 5 countries you find, <strong>another continent goes dark</strong>, until there's only one left to navigate by. Pick <strong>Play hard mode</strong> on the start screen.</p>
       </div>
       <div class="modal-section">
         <h3>Feedback</h3>
@@ -574,10 +575,7 @@
           <input type="checkbox" id="settings-expert-cb">
           <div><div class="opt-title">⚡ Expert mode</div><div class="opt-desc" id="expert-desc"></div></div>
         </label>
-        <label class="opt" id="opt-blackout">
-          <input type="checkbox" id="settings-blackout-cb">
-          <div><div class="opt-title">🌑 Hard mode</div><div class="opt-desc" id="blackout-desc">The target's continent is hidden, and another goes dark for every 5 countries you find, until one is left.</div></div>
-        </label>
+
       </div>
     </div>
   </div>
@@ -963,7 +961,7 @@
   function getSettings() {
     const s = { mode: 'hold', ...lsGet(SETTINGS_KEY, {}) };
     s.expert = !!(s.expert ?? s.hard); // shipped as "hard mode" on Dec 3
-    s.blackout = !!s.blackout;           // today's "hard mode" (continents go dark)
+    delete s.blackout; // briefly a setting; hard mode is now picked per run
     delete s.hard;
     return s;
   }
@@ -1269,7 +1267,6 @@
     if (settings.mode !== 'tap') clearPin();
     cancelHold();
     applyExpert();
-    applyBlackout();
   }
 
   function applyExpert() {
@@ -1285,27 +1282,14 @@
       : `Easy countries and any you've found ${MASTER_STREAK} times in a row are free. Your score stays comparable. `
         + `<strong>${plural(masteredCount(), 'country', 'countries')}</strong> mastered so far.`
         + (midRun ? ' Changes apply from your next run.' : '');
-    $('start-expert').style.display = unlocked && !midRun ? '' : 'none';
-    $('start-expert-cb').checked = on;
   }
 
   function setExpert(on) {
-    settings.expert = !!on; saveSettings(settings); applyExpert();
+    settings.expert = !!on; saveSettings(settings); applyExpert(); updateStartButtons();
   }
 
-  // Hard mode ("blackout" in code, since "hard" was expert mode's first name in storage)
-  function applyBlackout() {
-    const ok = !!CONTINENTS || !document.body.classList.contains('ready');
-    const on = settings.blackout && ok;
-    $('settings-blackout-cb').checked = on;
-    $('opt-blackout').classList.toggle('sel', on);
-    $('start-blackout-cb').checked = on;
-    const midRun = game && game.rounds.length > 0 && !game.over;
-    $('start-blackout').style.display = midRun || !ok ? 'none' : '';
-  }
-  function setBlackout(on) {
-    settings.blackout = !!on; saveSettings(settings); applyBlackout();
-  }
+  // Hard mode is "blackout" in code, since "hard" was expert mode's first name in storage.
+  // It's picked per run with its own start button, not a setting.
 
   function setMask(names) {
     const feats = !CONTINENTS ? [] : names.filter(n => CONTINENTS.regions[n])
@@ -1414,10 +1398,10 @@
     if (targetRing) { targetRing.remove(); targetRing = null; }
   }
 
-  function startPlaying() {
+  function startPlaying(blackout = false) {
     if (!game.rounds.length) {
       game.expert = expertUnlocked() && settings.expert; game.free = null;
-      game.blackout = !!(settings.blackout && CONTINENTS);
+      game.blackout = !!(blackout && CONTINENTS);
     }
     stopSpin();
     clearMissReveal();
@@ -1856,12 +1840,23 @@
   // BOOT
   // ═══════════════════════════════════════════════════════════════
 
-  function showStart() {
+  // "Play" is the normal game (in expert mode if that's on); hard mode has its own button
+  function updateStartButtons() {
+    if (!game) return;
     const resumed = game.rounds.length > 0;
+    const expertOn = resumed ? game.expert : expertUnlocked() && settings.expert;
+    $('btn-start').textContent = resumed
+      ? `Resume${game.blackout ? ' hard mode' : ''} (${foundCount()} found · ${fmtMi(milesLeft())} left)`
+      : expertOn ? 'Play · ⚡ Expert mode' : 'Play';
+    $('start-expert-note').innerHTML = expertOn && !resumed
+      ? 'The normal game in <strong>expert mode</strong>: easy and mastered countries are skipped. Change it in ⚙ Settings.' : '';
+    $('start-hard').style.display = resumed || !CONTINENTS ? 'none' : '';
+  }
+
+  function showStart() {
     $('start-sub').textContent = TEST_MODE ? 'Practice mode' : `Daily puzzle #${game.puzzleNum}`;
-    $('btn-start').textContent = resumed ? `Resume (${foundCount()} found · ${fmtMi(milesLeft())} left)` : 'Start';
+    updateStartButtons();
     applyExpert();
-    applyBlackout();
     setState('start');
     // Players who've hit 30 (now or before this shipped) get told about expert mode once
     if (!TEST_MODE && expertUnlocked() && !lsGet(EXPERT_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
@@ -1892,17 +1887,15 @@
       inp.addEventListener('change', () => { settings.mode = inp.value; saveSettings(settings); applyMode(); });
     });
     $('settings-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
-    $('start-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
-    $('settings-blackout-cb').addEventListener('change', e => setBlackout(e.target.checked));
-    $('start-blackout-cb').addEventListener('change', e => setBlackout(e.target.checked));
     $('btn-expert-on').onclick = () => { setExpert(true); closeModal('modal-expert'); };
 
     $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(); };
+    $('btn-start-hard').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(true); };
     $('btn-see-results').onclick = () => showResults(game._entry);
     $('btn-next').onclick = nextAfterMiss;
     $('btn-view-map').onclick = () => setState('map');
     $('btn-back-results').onclick = () => setState('result');
-    $('btn-play-again').onclick = () => { newGame(); startPlaying(); };
+    $('btn-play-again').onclick = () => { const b = game.blackout; newGame(); startPlaying(b); };
 
     applyMode();
     tickCountdown();
