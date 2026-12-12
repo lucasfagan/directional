@@ -285,6 +285,7 @@
       font-size: 0.85rem; color: var(--text-dim); margin: -4px 0 14px; cursor: pointer;
     }
     .expert-toggle input { accent-color: var(--medium); width: 16px; height: 16px; }
+    .expert-toggle + .expert-toggle { margin-top: -8px; }
     .expert-toggle strong { color: var(--text); }
     .opt.locked { opacity: 0.5; cursor: default; }
     .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
@@ -418,6 +419,9 @@
       <label class="expert-toggle" id="start-expert" style="display:none">
         <input type="checkbox" id="start-expert-cb"> <span>⚡ <strong>Expert mode</strong> — skip easy &amp; mastered countries</span>
       </label>
+      <label class="expert-toggle" id="start-blackout">
+        <input type="checkbox" id="start-blackout-cb"> <span>🌑 <strong>Hard mode</strong> — continents go dark</span>
+      </label>
       <button class="btn btn-primary btn-lg btn-block" id="btn-start">Start</button>
     </div>
   </div>
@@ -532,7 +536,12 @@
         <h3>⚡ Expert mode</h3>
         <p>Find 30 countries in one run and expert mode unlocks. Switch it on from the start screen or ⚙ Settings.</p>
         <p>In expert mode every <i class="dot E"></i> easy country is <strong>free</strong>: it counts as found without you tapping it. So is any country you've found <strong>5 times in a row</strong>. Miss it once and it goes back in the rotation.</p>
-        <p>Free countries still count toward your score and share grid, so your score is comparable with regular players'. You just spend your morning on the countries that are hard for you.</p>
+        <p>Free countries still count toward your score, so it's comparable with regular players'. Your share grid shows them as ✳️. You just spend your morning on the countries that are hard for you.</p>
+      </div>
+      <div class="modal-section">
+        <h3>🌑 Hard mode</h3>
+        <p>The continent each country is on <strong>goes dark</strong>, satellite imagery and all. Work out where it is from the continents you can still see.</p>
+        <p>For every 5 countries you find, <strong>another continent goes dark</strong>, until there's only one left to navigate by. Turn it on from the start screen or ⚙ Settings.</p>
       </div>
       <div class="modal-section">
         <h3>Feedback</h3>
@@ -564,6 +573,10 @@
         <label class="opt" id="opt-expert">
           <input type="checkbox" id="settings-expert-cb">
           <div><div class="opt-title">⚡ Expert mode</div><div class="opt-desc" id="expert-desc"></div></div>
+        </label>
+        <label class="opt" id="opt-blackout">
+          <input type="checkbox" id="settings-blackout-cb">
+          <div><div class="opt-title">🌑 Hard mode</div><div class="opt-desc" id="blackout-desc">The target's continent is hidden, and another goes dark for every 5 countries you find, until one is left.</div></div>
         </label>
       </div>
     </div>
@@ -634,6 +647,11 @@
   // 1:10m outlines for island nations and microstates (1:50m drops most of the
   // Maldives, Seychelles, Kiribati, …). Built by tools/maptapstreaks/build-small-10m.mjs.
   const SMALL_URL = 'small-10m.json';
+  // Hard mode: a partition of the globe into continent regions (land + nearest ocean),
+  // and each target's continent(s). Built by tools/maptapstreaks/build-continents.mjs.
+  const CONTINENTS_URL = 'continents.json';
+  const MAIN_CONTINENTS = ['Africa', 'Europe', 'Asia', 'North America', 'South America', 'Oceania']; // Antarctica stays lit
+  const DARK_EVERY = 5; // another continent goes dark per this many found
 
   // ═══════════════════════════════════════════════════════════════
   // COUNTRIES — [display name, tier, world-atlas name (if different)]
@@ -793,7 +811,8 @@
 
   const EARTH_KM = 6371;
   let ALL_FEATURES = []; // { name, geometry, bounds }
-  let TARGET_SHAPES = []; // per COUNTRIES index: { geometry, display, bounds, areaKm2 }
+  let TARGET_SHAPES = [];
+  let CONTINENTS = null; // { regions: { name: geometry }, countries: { name: [continent] } } // per COUNTRIES index: { geometry, display, bounds, areaKm2 }
 
   // Insert points along long edges so d3's great-circle edges match the
   // straight lines MapLibre draws (e.g. the 49th parallel).
@@ -861,6 +880,7 @@
     const [topo, small] = await Promise.all([
       fetch(ATLAS_URL).then(r => r.json()),
       fetch(SMALL_URL).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch(CONTINENTS_URL).then(r => r.ok ? r.json() : null).catch(() => null).then(c => { CONTINENTS = c; }),
     ]);
     const geoms = topo.objects.countries.geometries;
     const byName = {};
@@ -943,6 +963,7 @@
   function getSettings() {
     const s = { mode: 'hold', ...lsGet(SETTINGS_KEY, {}) };
     s.expert = !!(s.expert ?? s.hard); // shipped as "hard mode" on Dec 3
+    s.blackout = !!s.blackout;           // today's "hard mode" (continents go dark)
     delete s.hard;
     return s;
   }
@@ -1037,12 +1058,15 @@
             attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX (Copernicus Sentinel data 2020)',
           },
           flash:  { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+          mask:   { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
           reveal: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         },
         layers: [
           { id: 'sat', type: 'raster', source: 'sat' },
           { id: 'hires', type: 'raster', source: 'hires', minzoom: 6,
             paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6.5, 0, 8, 1] } },
+          // Hard mode: continents that have gone dark
+          { id: 'mask-fill', type: 'fill', source: 'mask', paint: { 'fill-color': '#111a2e', 'fill-opacity': 1 } },
           { id: 'reveal-fill', type: 'fill', source: 'reveal', filter: ['!=', ['geometry-type'], 'LineString'],
             paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'fillOpacity'] } },
           { id: 'reveal-line', type: 'line', source: 'reveal', filter: ['!=', ['geometry-type'], 'LineString'],
@@ -1245,6 +1269,7 @@
     if (settings.mode !== 'tap') clearPin();
     cancelHold();
     applyExpert();
+    applyBlackout();
   }
 
   function applyExpert() {
@@ -1268,6 +1293,37 @@
     settings.expert = !!on; saveSettings(settings); applyExpert();
   }
 
+  // Hard mode ("blackout" in code, since "hard" was expert mode's first name in storage)
+  function applyBlackout() {
+    const ok = !!CONTINENTS || !document.body.classList.contains('ready');
+    const on = settings.blackout && ok;
+    $('settings-blackout-cb').checked = on;
+    $('opt-blackout').classList.toggle('sel', on);
+    $('start-blackout-cb').checked = on;
+    const midRun = game && game.rounds.length > 0 && !game.over;
+    $('start-blackout').style.display = midRun || !ok ? 'none' : '';
+  }
+  function setBlackout(on) {
+    settings.blackout = !!on; saveSettings(settings); applyBlackout();
+  }
+
+  function setMask(names) {
+    const feats = !CONTINENTS ? [] : names.filter(n => CONTINENTS.regions[n])
+      .map(n => ({ type: 'Feature', geometry: CONTINENTS.regions[n], properties: { name: n } }));
+    map.getSource('mask').setData({ type: 'FeatureCollection', features: feats });
+  }
+
+  // Which continents are dark for this round: the target's own, plus one more for
+  // every DARK_EVERY found, until a single continent is left. Same for everyone today.
+  function darkFor(targetIdx) {
+    const own = (CONTINENTS && CONTINENTS.countries[COUNTRIES[targetIdx].name]) || [];
+    const others = MAIN_CONTINENTS.filter(c => !own.includes(c));
+    const rand = mulberry32((SEED_BASE ^ (game.dayIndex + 1) * 40503 ^ (game.rounds.length + 1) * 2246822519) >>> 0);
+    for (let k = others.length - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [others[k], others[j]] = [others[j], others[k]]; }
+    const lit = Math.max(1, others.length - Math.floor(foundCount() / DARK_EVERY));
+    return own.concat(others.slice(lit));
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // GAME
   // ═══════════════════════════════════════════════════════════════
@@ -1284,19 +1340,20 @@
 
   function saveProgress() {
     if (TEST_MODE) return;
-    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, expert: game.expert });
+    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, expert: game.expert, blackout: game.blackout });
   }
 
   function newGame() {
     const dayIndex = getDayIndex();
     const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31) : (SEED_BASE ^ (dayIndex * 2654435761)) >>> 0;
     const seq = buildSequence(seed).filter(i => TARGET_SHAPES[i]);
-    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, free: null, accepting: false, over: false, lastMiss: false };
+    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, blackout: false, free: null, accepting: false, over: false, lastMiss: false };
     // Resume an in-progress run (refreshing doesn't give you a fresh try)
     const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex), null);
     if (prog && Array.isArray(prog.rounds)) game.rounds = prog.rounds.slice(0, seq.length);
     else if (prog && Array.isArray(prog.found)) game.rounds = prog.found.slice(0, seq.length).map(i => ({ i, mi: 0, tapped: null }));
     if (prog && (prog.expert || prog.hard)) game.expert = true;
+    if (prog && prog.blackout && CONTINENTS) game.blackout = true;
     return game;
   }
 
@@ -1333,7 +1390,7 @@
     const note = $('free-note');
     if (freed.length) {
       const list = freed.length > 4 ? freed.slice(0, 3).join(', ') + ` +${freed.length - 3} more` : freed.join(', ');
-      note.textContent = `⚡ +${freed.length} free · ${list}`;
+      note.textContent = `⚡ Skipped ${freed.length} · ${list}`;
       retrigger(note, 'show');
     } else note.classList.remove('show');
     if (game.rounds.length >= game.seq.length) { game.accepting = false; finishGame(true); return; }
@@ -1342,7 +1399,9 @@
     el.textContent = c.name;
     retrigger(el, 'pop');
     $('prompt-dot').className = 'dot ' + c.tier;
-    $('prompt-label-text').textContent = `Find · #${game.rounds.length + 1}`;
+    const dark = game.blackout ? darkFor(currentTarget()) : [];
+    setMask(dark);
+    $('prompt-label-text').textContent = `Find · #${game.rounds.length + 1}` + (dark.length ? ` · 🌑 ${dark.length} dark` : '');
     $('streak-num').textContent = foundCount();
     $('prompt').classList.remove('flash-good', 'flash-bad');
     updateMiles(false);
@@ -1356,7 +1415,10 @@
   }
 
   function startPlaying() {
-    if (!game.rounds.length) { game.expert = expertUnlocked() && settings.expert; game.free = null; }
+    if (!game.rounds.length) {
+      game.expert = expertUnlocked() && settings.expert; game.free = null;
+      game.blackout = !!(settings.blackout && CONTINENTS);
+    }
     stopSpin();
     clearMissReveal();
     clearFlash();
@@ -1408,6 +1470,7 @@
     feats.push({ type: 'Feature', geometry: shape.display, properties: { color: '#ff5a5a', fillOpacity: 0.35, width: 2.5, lineOpacity: 1 } });
     if (nearPt) feats.push(arcFeature([ll.lng, ll.lat], nearPt));
     setReveal(feats);
+    setMask([]); // show the real map so you can see where it was
     if (missMarker) missMarker.remove();
     missMarker = new maplibregl.Marker({ element: makePin('miss') }).setLngLat(ll).addTo(map);
     if (targetRing) { targetRing.remove(); targetRing = null; }
@@ -1488,6 +1551,7 @@
       milesUsed: milesUsed(),
       perfect: !!perfect,
     };
+    if (game.blackout) entry.blackout = true;
     if (game.expert) {
       entry.expert = true;
       entry.rounds.forEach((r, k) => { if (game.rounds[k].free) r.free = true; });
@@ -1498,6 +1562,7 @@
     saveResult(entry);
     lsDel(progressKey(game.dayIndex));
     game.posting = postScore(game.dayIndex, entry.score);
+    setMask([]);
     if (!deferShow) showResults(entry);
   }
 
@@ -1517,8 +1582,25 @@
   // RESULTS & SHARE
   // ═══════════════════════════════════════════════════════════════
 
+  const FREE_EMOJI = '✳️'; // skipped in expert mode
+
+  // One square per round: tier color if found, ✳️ if skipped (expert mode), ❌ if missed
+  function squareList(entry) {
+    const e = normEntry(entry);
+    if (!e.rounds) return [...e.grid].map(t => TIER_EMOJI[t] || '❌');
+    return e.rounds.map(r => r.free ? FREE_EMOJI : r.mi > 0 ? '❌' : TIER_EMOJI[r.tier]);
+  }
+
+  // "⚡ Expert · 🌑 Hard" for runs that used either mode
+  function modeTags(e) {
+    const tags = [];
+    if (e.expert || e.hard) tags.push('⚡ Expert');
+    if (e.blackout) tags.push('🌑 Hard');
+    return tags;
+  }
+
   function squaresFor(entry, perLine = 10) {
-    const sq = [...normEntry(entry).grid].map(t => TIER_EMOJI[t] || '❌');
+    const sq = squareList(entry);
     const lines = [];
     for (let i = 0; i < sq.length; i += perLine) lines.push(sq.slice(i, i + perLine).join(''));
     return lines.join('\n');
@@ -1532,7 +1614,11 @@
   function buildShareText(entry) {
     const head = TEST_MODE ? '🌍 Map Tap Streaks (practice)' : `🌍 Map Tap Streaks #${entry.puzzleNum}`;
     const e = normEntry(entry);
-    const score = e.perfect ? `🏆 Perfect run: ${e.score}!` : `🎯 Found: ${e.score}`;
+    const tags = modeTags(e);
+    const skipped = e.rounds.filter(r => r.free).length;
+    const score = (e.perfect ? `🏆 Perfect run: ${e.score}!` : `🎯 Found: ${e.score}`)
+      + (tags.length ? ` · ${tags.join(' · ')}` : '')
+      + (skipped ? ` (${FREE_EMOJI} ${skipped} skipped)` : '');
     // Distances only, no country names, so the share doesn't spoil today's sequence
     const misses = e.rounds.filter(r => r.mi > 0);
     const miss = misses.length ? `\n📍 Off by ${missList(misses)}` : '';
@@ -1582,7 +1668,8 @@
     const nFree = entry.rounds.filter(r => r.free).length;
     $('res-sub').textContent = (entry.perfect && !misses.length ? 'You found every single country. Wow.'
       : misses.length ? `${sub} Misses: ${missList(misses)}.` : sub)
-      + (entry.expert || entry.hard ? ` ⚡ Expert mode: ${nFree} free.` : '');
+      + (entry.expert || entry.hard ? ` ⚡ Expert mode: ${FREE_EMOJI} ${nFree} skipped.` : '')
+      + (entry.blackout ? ' 🌑 Hard mode.' : '');
     const unlocked = entry.unlockedExpert || entry.unlockedHard; // older name
     $('res-unlock').style.display = unlocked ? '' : 'none';
     if (unlocked && game && raw === game._entry && !game.celebrated) { // just finished, not a reload
@@ -1693,7 +1780,7 @@
       const item = document.createElement('div');
       item.className = 'hist-item';
       item.innerHTML = `<div class="hi-num">#${e.puzzleNum}</div>
-        <div class="hi-grid">${[...normEntry(e).grid].map(t => TIER_EMOJI[t] || '❌').join('')}</div>
+        <div class="hi-grid">${modeTags(e).map(t => t.split(' ')[0]).join('')} ${squareList(e).join('')}</div>
         <div class="hi-score">${e.score}</div>`;
       el.appendChild(item);
     });
@@ -1774,6 +1861,7 @@
     $('start-sub').textContent = TEST_MODE ? 'Practice mode' : `Daily puzzle #${game.puzzleNum}`;
     $('btn-start').textContent = resumed ? `Resume (${foundCount()} found · ${fmtMi(milesLeft())} left)` : 'Start';
     applyExpert();
+    applyBlackout();
     setState('start');
     // Players who've hit 30 (now or before this shipped) get told about expert mode once
     if (!TEST_MODE && expertUnlocked() && !lsGet(EXPERT_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
@@ -1805,6 +1893,8 @@
     });
     $('settings-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
     $('start-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
+    $('settings-blackout-cb').addEventListener('change', e => setBlackout(e.target.checked));
+    $('start-blackout-cb').addEventListener('change', e => setBlackout(e.target.checked));
     $('btn-expert-on').onclick = () => { setExpert(true); closeModal('modal-expert'); };
 
     $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(); };
