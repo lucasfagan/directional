@@ -284,6 +284,7 @@
     .start-note:empty { display: none; }
     .start-note strong { color: var(--text); }
     #start-hard { margin-top: 14px; }
+    .res-other { margin-top: 12px; text-align: center; }
     .new-badge {
       display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; vertical-align: 1px;
       background: var(--medium); color: #1a1205; font-size: 0.62rem; font-weight: 800;
@@ -480,12 +481,16 @@
         <button class="btn btn-secondary" id="btn-view-map">View map</button>
       </div>
       <button class="btn btn-secondary btn-block" id="btn-play-again" style="display:none;margin-top:10px">Play Again</button>
+      <div class="res-other" id="res-other">
+        <button class="btn btn-secondary btn-block" id="btn-other"></button>
+        <div class="start-note" id="other-note"></div>
+      </div>
       <div class="next-in" id="next-in"></div>
 
       <div class="section-title">Countries</div>
       <div class="found-list" id="found-list"></div>
 
-      <div class="section-title">Your stats</div>
+      <div class="section-title" id="stats-title">Your stats</div>
       <div class="stats-row">
         <div><div class="stat-num" id="st-played">0</div><div class="stat-lbl">Played</div></div>
         <div><div class="stat-num" id="st-best">0</div><div class="stat-lbl">Best</div></div>
@@ -494,7 +499,7 @@
       </div>
 
       <div id="community" style="display:none">
-        <div class="section-title">Everyone today</div>
+        <div class="section-title" id="community-title">Everyone today</div>
         <div class="community-chart" id="community-chart"></div>
         <div class="community-note" id="community-note"></div>
       </div>
@@ -623,6 +628,8 @@
   // Shares the Directional `scores` table. 200000 held one-miss-and-out scores;
   // miles-budget scores use 600000 so the two rule sets don't mix.
   const STATS_DAY_OFFSET = 600000;
+  const HARD_STATS_OFFSET = 900000; // hard mode (continents go dark) has its own daily pool
+  const statsOffset = blackout => blackout ? HARD_STATS_OFFSET : STATS_DAY_OFFSET;
 
   const TEST_MODE = new URLSearchParams(location.search).has('test');
 
@@ -920,8 +927,12 @@
   const STORE_KEY    = 'maptapstreaks_v1';
   const VISITED_KEY  = 'maptapstreaks_visited';
   const SETTINGS_KEY = 'maptapstreaks_settings';
-  const progressKey  = d => `maptapstreaks_progress_${d}`;
-  const postedKey    = d => `maptapstreaks_posted_v2_${d}`;
+  // Hard mode runs have their own history, progress and posted flag, so a day
+  // can have one normal run and one hard run.
+  const HARD_STORE_KEY = 'maptapstreaks_hard_v1';
+  const storeKey     = blackout => blackout ? HARD_STORE_KEY : STORE_KEY;
+  const progressKey  = (d, blackout) => blackout ? `maptapstreaks_hard_progress_${d}` : `maptapstreaks_progress_${d}`;
+  const postedKey    = (d, blackout) => blackout ? `maptapstreaks_hard_posted_${d}` : `maptapstreaks_posted_v2_${d}`;
   const EXPERT_INTRO_KEY = 'maptapstreaks_hard_intro_seen'; // key predates the rename
 
   function lsGet(k, fallback) {
@@ -933,7 +944,27 @@
   }
   function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
 
-  function loadHistory() { return lsGet(STORE_KEY, []); }
+  function loadHistory(blackout = false) { return lsGet(storeKey(blackout), []); }
+  function todayEntry(blackout) {
+    return TEST_MODE ? null : loadHistory(blackout).find(e => e.dayIndex === getDayIndex()) || null;
+  }
+
+  // For a few hours on Dec 12, hard runs were saved in the normal history. Move them over.
+  function migrateHardRuns() {
+    const h = loadHistory(false), moved = h.filter(e => e.blackout);
+    const d = getDayIndex();
+    if (moved.length) {
+      lsSet(STORE_KEY, h.filter(e => !e.blackout));
+      const hh = loadHistory(true);
+      moved.forEach(e => { if (!hh.some(x => x.dayIndex === e.dayIndex)) hh.unshift(e); });
+      lsSet(HARD_STORE_KEY, hh);
+      if (moved.some(e => e.dayIndex === d) && lsGet(postedKey(d, false), false)) {
+        lsSet(postedKey(d, true), true); lsDel(postedKey(d, false));
+      }
+    }
+    const p = lsGet(progressKey(d, false), null);
+    if (p && p.blackout) { lsSet(progressKey(d, true), p); lsDel(progressKey(d, false)); }
+  }
 
   // Runs played under the old one-miss rules on or after the switch day are
   // cleared, so everyone can replay today's puzzle with the miles budget.
@@ -945,14 +976,14 @@
 
   function saveResult(entry) {
     if (TEST_MODE) return;
-    const h = loadHistory();
+    const h = loadHistory(entry.blackout);
     const i = h.findIndex(e => e.dayIndex === entry.dayIndex);
     if (i >= 0) h[i] = entry; else h.unshift(entry);
-    lsSet(STORE_KEY, h.slice(0, 365));
+    lsSet(storeKey(entry.blackout), h.slice(0, 365));
   }
 
-  function computeDayStreak(dayIndex) {
-    const days = new Set(loadHistory().map(e => e.dayIndex));
+  function computeDayStreak(dayIndex) { // days you played either mode
+    const days = new Set(loadHistory(false).concat(loadHistory(true)).map(e => e.dayIndex));
     let streak = 0;
     for (let d = dayIndex; days.has(d); d--) streak++;
     return streak;
@@ -1324,20 +1355,22 @@
 
   function saveProgress() {
     if (TEST_MODE) return;
-    lsSet(progressKey(game.dayIndex), { rounds: game.rounds, expert: game.expert, blackout: game.blackout });
+    lsSet(progressKey(game.dayIndex, game.blackout), { rounds: game.rounds, expert: game.expert, blackout: game.blackout });
   }
 
-  function newGame() {
+  function newGame(blackout = false) {
     const dayIndex = getDayIndex();
-    const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31) : (SEED_BASE ^ (dayIndex * 2654435761)) >>> 0;
+    blackout = !!(blackout && CONTINENTS);
+    // Hard mode gets its own order, so playing the normal game first doesn't give it away
+    const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31)
+      : (SEED_BASE ^ (dayIndex * 2654435761) ^ (blackout ? 0x2545F491 : 0)) >>> 0;
     const seq = buildSequence(seed).filter(i => TARGET_SHAPES[i]);
-    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, blackout: false, free: null, accepting: false, over: false, lastMiss: false };
+    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, blackout, free: null, accepting: false, over: false, lastMiss: false };
     // Resume an in-progress run (refreshing doesn't give you a fresh try)
-    const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex), null);
+    const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex, blackout), null);
     if (prog && Array.isArray(prog.rounds)) game.rounds = prog.rounds.slice(0, seq.length);
     else if (prog && Array.isArray(prog.found)) game.rounds = prog.found.slice(0, seq.length).map(i => ({ i, mi: 0, tapped: null }));
     if (prog && (prog.expert || prog.hard)) game.expert = true;
-    if (prog && prog.blackout && CONTINENTS) game.blackout = true;
     return game;
   }
 
@@ -1398,11 +1431,8 @@
     if (targetRing) { targetRing.remove(); targetRing = null; }
   }
 
-  function startPlaying(blackout = false) {
-    if (!game.rounds.length) {
-      game.expert = expertUnlocked() && settings.expert; game.free = null;
-      game.blackout = !!(blackout && CONTINENTS);
-    }
+  function startPlaying() {
+    if (!game.rounds.length) { game.expert = expertUnlocked() && settings.expert; game.free = null; }
     stopSpin();
     clearMissReveal();
     clearFlash();
@@ -1540,12 +1570,12 @@
       entry.expert = true;
       entry.rounds.forEach((r, k) => { if (game.rounds[k].free) r.free = true; });
     }
-    entry.unlockedExpert = entry.score >= EXPERT_UNLOCK && bestScore(game.dayIndex) < EXPERT_UNLOCK;
+    entry.unlockedExpert = !game.blackout && entry.score >= EXPERT_UNLOCK && bestScore(game.dayIndex) < EXPERT_UNLOCK;
     game._entry = entry; // test mode doesn't save, so "See results" reads it from here
     game.over = true;
     saveResult(entry);
-    lsDel(progressKey(game.dayIndex));
-    game.posting = postScore(game.dayIndex, entry.score);
+    lsDel(progressKey(game.dayIndex, game.blackout));
+    game.posting = postScore(game.dayIndex, entry.score, game.blackout);
     setMask([]);
     if (!deferShow) showResults(entry);
   }
@@ -1644,7 +1674,8 @@
 
   function showResults(raw) {
     const entry = normEntry(raw);
-    $('res-label').textContent = TEST_MODE ? 'Practice · countries found' : `Puzzle #${entry.puzzleNum} · countries found`;
+    const hard = !!entry.blackout;
+    $('res-label').textContent = (TEST_MODE ? 'Practice' : `Puzzle #${entry.puzzleNum}`) + (hard ? ' · 🌑 hard mode' : '') + ' · countries found';
     $('res-score').textContent = entry.score;
     let sub = SUBS[0][1];
     SUBS.forEach(([n, s]) => { if (entry.score >= n) sub = s; });
@@ -1675,8 +1706,10 @@
       list.appendChild(chip);
     });
 
-    const hist = loadHistory();
+    const hist = loadHistory(hard);
     const scores = hist.map(e => e.score);
+    $('stats-title').textContent = hard ? 'Your stats · hard mode' : 'Your stats';
+    $('community-title').textContent = hard ? 'Everyone today · hard mode' : 'Everyone today';
     $('st-played').textContent = scores.length;
     $('st-best').textContent = scores.length ? Math.max(...scores) : 0;
     $('st-avg').textContent = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
@@ -1686,10 +1719,39 @@
     $('btn-copy').onclick = () => copyText(buildShareText(entry));
     $('btn-play-again').style.display = TEST_MODE ? '' : 'none';
     $('next-in').style.display = TEST_MODE ? 'none' : '';
-    $('btn-view-map').style.display = game && game.lastMiss ? '' : 'none';
+    const mine = game && game._entry === raw; // the run you just finished (not one loaded from history)
+    $('btn-view-map').style.display = mine && game.lastMiss ? '' : 'none';
+    showOtherMode(hard, raw);
 
-    loadCommunityStats(entry.dayIndex, entry.score, game && game.dayIndex === entry.dayIndex ? game.posting : null);
+    loadCommunityStats(entry.dayIndex, entry.score, mine ? game.posting : null, hard);
     setState('result');
+  }
+
+  // Under the results: play (or resume, or view) today's other mode
+  function showOtherMode(hard, raw) {
+    const other = !hard, wrap = $('res-other'), btn = $('btn-other'), note = $('other-note');
+    if (other && !CONTINENTS) { wrap.style.display = 'none'; return; }
+    wrap.style.display = '';
+    const done = todayEntry(other);
+    const prog = TEST_MODE ? null : lsGet(progressKey(getDayIndex(), other), null);
+    const name = other ? '🌑 hard mode' : 'the normal game';
+    note.textContent = '';
+    if (done) {
+      btn.textContent = other ? 'View 🌑 hard mode result' : 'View normal game result';
+      btn.onclick = () => showResults(done);
+      return;
+    }
+    if (prog && prog.rounds && prog.rounds.length) {
+      const found = prog.rounds.filter(r => r.mi === 0).length;
+      const left = Math.max(0, MILE_BUDGET - prog.rounds.reduce((t, r) => t + r.mi, 0));
+      btn.textContent = `Resume ${name} (${found} found · ${fmtMi(left)} left)`;
+    } else if (other) {
+      btn.innerHTML = '🌑 Play hard mode <span class="new-badge">New</span>';
+      note.textContent = 'The continent each country is on goes dark, so you have to find it from the rest of the map.';
+    } else {
+      btn.textContent = expertUnlocked() && settings.expert ? 'Play the normal game · ⚡ Expert' : 'Play the normal game';
+    }
+    btn.onclick = () => { newGame(other); startPlaying(); };
   }
 
   // Celebration when a run unlocks expert mode
@@ -1753,7 +1815,8 @@
   }
 
   function renderHistory() {
-    const hist = loadHistory();
+    const hist = loadHistory(false).concat(loadHistory(true))
+      .sort((a, b) => b.dayIndex - a.dayIndex || !!a.blackout - !!b.blackout);
     const el = $('hist-list');
     el.innerHTML = '';
     if (!hist.length) {
@@ -1782,8 +1845,8 @@
     { label: '20+',   test: n => n >= 20 },
   ];
 
-  function postScore(dayIndex, score) {
-    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex), false)) return Promise.resolve();
+  function postScore(dayIndex, score, blackout) {
+    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex, blackout), false)) return Promise.resolve();
     return fetch(`${SUPABASE_URL}/rest/v1/scores`, {
       method: 'POST',
       headers: {
@@ -1792,17 +1855,17 @@
         'Authorization': `Bearer ${SUPABASE_KEY}`,
         'Prefer': 'return=minimal'
       },
-      body: JSON.stringify({ day_index: dayIndex + STATS_DAY_OFFSET, grade: String(score) })
-    }).then(r => { if (r.ok) lsSet(postedKey(dayIndex), true); }).catch(() => {});
+      body: JSON.stringify({ day_index: dayIndex + statsOffset(blackout), grade: String(score) })
+    }).then(r => { if (r.ok) lsSet(postedKey(dayIndex, blackout), true); }).catch(() => {});
   }
 
-  async function loadCommunityStats(dayIndex, myScore, posting) {
+  async function loadCommunityStats(dayIndex, myScore, posting, blackout) {
     const wrap = $('community');
     if (!SUPABASE_URL || TEST_MODE) { wrap.style.display = 'none'; return; }
     try {
       await posting; // so today's fetch includes your own row
       const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex + STATS_DAY_OFFSET}&select=grade`,
+        `${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex + statsOffset(blackout)}&select=grade`,
         { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
       );
       if (!res.ok) throw new Error(res.status);
@@ -1822,7 +1885,7 @@
       });
       // Compare against everyone else: drop your own row, so the top score beats 100%
       const others = scores.slice();
-      if (lsGet(postedKey(dayIndex), false)) {
+      if (lsGet(postedKey(dayIndex, blackout), false)) {
         const mine = others.indexOf(myScore);
         if (mine >= 0) others.splice(mine, 1);
       }
@@ -1843,14 +1906,26 @@
   // "Play" is the normal game (in expert mode if that's on); hard mode has its own button
   function updateStartButtons() {
     if (!game) return;
-    const resumed = game.rounds.length > 0;
-    const expertOn = resumed ? game.expert : expertUnlocked() && settings.expert;
-    $('btn-start').textContent = resumed
-      ? `Resume${game.blackout ? ' hard mode' : ''} (${foundCount()} found · ${fmtMi(milesLeft())} left)`
+    const d = getDayIndex();
+    const prog = blackout => {
+      const p = TEST_MODE ? null : lsGet(progressKey(d, blackout), null);
+      if (!p || !p.rounds || !p.rounds.length) return null;
+      return { expert: !!(p.expert || p.hard), found: p.rounds.filter(r => r.mi === 0).length,
+        left: Math.max(0, MILE_BUDGET - p.rounds.reduce((t, r) => t + r.mi, 0)) };
+    };
+    // Normal game
+    const pn = prog(false), normalDone = !!todayEntry(false);
+    const expertOn = pn ? pn.expert : expertUnlocked() && settings.expert;
+    $('btn-start').style.display = normalDone ? 'none' : '';
+    $('btn-start').textContent = pn ? `Resume (${pn.found} found · ${fmtMi(pn.left)} left)`
       : expertOn ? 'Play · ⚡ Expert mode' : 'Play';
-    $('start-expert-note').innerHTML = expertOn && !resumed
+    $('start-expert-note').innerHTML = expertOn && !pn && !normalDone
       ? 'The normal game in <strong>expert mode</strong>: easy and mastered countries are skipped. Change it in ⚙ Settings.' : '';
-    $('start-hard').style.display = resumed || !CONTINENTS ? 'none' : '';
+    // Hard mode
+    const ph = prog(true);
+    $('start-hard').style.display = todayEntry(true) || !CONTINENTS ? 'none' : '';
+    $('btn-start-hard').innerHTML = ph ? `🌑 Resume hard mode (${ph.found} found · ${fmtMi(ph.left)} left)`
+      : '🌑 Play hard mode <span class="new-badge">New</span>';
   }
 
   function showStart() {
@@ -1872,6 +1947,7 @@
 
   async function init() {
     resetOldRuleRuns();
+    migrateHardRuns();
     $('puzzle-num').innerHTML = TEST_MODE
       ? '<span class="test-badge">Test mode</span>'
       : `#${getDayIndex() + 1}`;
@@ -1889,13 +1965,13 @@
     $('settings-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
     $('btn-expert-on').onclick = () => { setExpert(true); closeModal('modal-expert'); };
 
-    $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(); };
-    $('btn-start-hard').onclick = () => { lsSet(VISITED_KEY, true); startPlaying(true); };
+    $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); newGame(false); startPlaying(); };
+    $('btn-start-hard').onclick = () => { lsSet(VISITED_KEY, true); newGame(true); startPlaying(); };
     $('btn-see-results').onclick = () => showResults(game._entry);
     $('btn-next').onclick = nextAfterMiss;
     $('btn-view-map').onclick = () => setState('map');
     $('btn-back-results').onclick = () => setState('result');
-    $('btn-play-again').onclick = () => { const b = game.blackout; newGame(); startPlaying(b); };
+    $('btn-play-again').onclick = () => { newGame(game.blackout); startPlaying(); };
 
     applyMode();
     tickCountdown();
@@ -1913,7 +1989,8 @@
 
     newGame();
 
-    const today = TEST_MODE ? null : loadHistory().find(e => e.dayIndex === game.dayIndex);
+    // Normal game done today → its results (with a way into hard mode). Otherwise the start screen.
+    const today = todayEntry(false);
     if (today) { showResults(today); startSpin(); return; }
 
     if (!TEST_MODE && !lsGet(VISITED_KEY, false)) openModal('modal-help');
