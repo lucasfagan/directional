@@ -87,13 +87,30 @@ function splitQuote(text) {
 }
 
 // ── Daily set ──────────────────────────────────────────────────
-// QUOTES is 20 tiers (one per level, rising effort) of 10 quotes (one per day),
-// so level N is about equally long every day. Days past the end reuse the
-// quotes, with each tier rotated differently so the mixes don't repeat.
+// QUOTES is sets of 200: 20 tiers (one per level, rising effort) of PER_TIER quotes
+// (one per day), so level N is about equally long every day. Set 1 started on day 0
+// and keeps its original rotation until set 2 starts, so days already played never
+// change. Each later set plays fresh from its SET_STARTS day for PER_TIER days; after
+// that, every tier rotates through all started sets' quotes for that tier, each tier
+// shifted differently so the mixes don't repeat.
+const PER_TIER   = 10;
+const SET_STARTS = [0, 23];     // day index each set starts (set 2: Dec 15, 2026)
+
 function quotesForDay(quotes, d) {
-  const perTier = Math.floor(quotes.length / LEVELS);
-  const cycle = Math.floor(d / perTier);
-  return Array.from({ length: LEVELS }, (_, t) => quotes[t * perTier + (d + cycle * (t * 3 + 1)) % perTier]);
+  const setSize = LEVELS * PER_TIER, sets = Math.floor(quotes.length / setSize);
+  let s = 0;
+  while (s + 1 < sets && SET_STARTS[s + 1] !== undefined && d >= SET_STARTS[s + 1]) s++;
+  if (s === 0) {                                        // set 1's original rotation
+    const cycle = Math.floor(d / PER_TIER);
+    return Array.from({ length: LEVELS }, (_, t) => quotes[t * PER_TIER + (d + cycle * (t * 3 + 1)) % PER_TIER]);
+  }
+  const k = d - SET_STARTS[s];
+  if (k < PER_TIER) return Array.from({ length: LEVELS }, (_, t) => quotes[s * setSize + t * PER_TIER + k]);
+  const j = k - PER_TIER, n = (s + 1) * PER_TIER, cycle = Math.floor(j / n);
+  return Array.from({ length: LEVELS }, (_, t) => {
+    const i = (j + cycle * (t * 3 + 1)) % n;
+    return quotes[Math.floor(i / PER_TIER) * setSize + t * PER_TIER + i % PER_TIER];
+  });
 }
 
 function lapsForDay(quotes, d) {
@@ -104,4 +121,4 @@ function lapsForDay(quotes, d) {
   return laps;
 }
 
-if (typeof module !== 'undefined') module.exports = { LAPS_PER_LEVEL, LEVELS, START_WPM, STEP_WPM, REACT_S, EFFORT_SCALE, charCost, effort, paceFor, lapSeconds, splitQuote, quotesForDay, lapsForDay };
+if (typeof module !== 'undefined') module.exports = { LAPS_PER_LEVEL, LEVELS, PER_TIER, SET_STARTS, START_WPM, STEP_WPM, REACT_S, EFFORT_SCALE, charCost, effort, paceFor, lapSeconds, splitQuote, quotesForDay, lapsForDay };
