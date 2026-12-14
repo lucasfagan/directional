@@ -12,7 +12,8 @@ const { buildLadder, hashStr, rankOrder } = require(path.join(root, 'outrank/lad
 const VERBOSE = process.argv.includes('--verbose');
 const THEMES = ['geo', 'science', 'history', 'culture', 'words', 'food', 'sports'];
 const FORMATS = ['people', 'num', 'int', 'year', 'lat', 'lon', 'km2', 'mi2', 'm', 'ft', 'km', 'kg',
-  'kmh', 'degc', 'days', 'au', 'ly', 'acres', 'utc', 'ago', 'permil', 'pct', 'atomic'];
+  'kmh', 'degc', 'days', 'au', 'ly', 'acres', 'utc', 'ago', 'permil', 'pct', 'atomic',
+  'count', 'usd', 'mm', 'shu', 'mg', 'life'];
 const SIMS = 2000;
 
 const errors = [], warnings = [];

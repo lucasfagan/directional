@@ -247,13 +247,12 @@ const CATEGORIES = [
     ['Super Bowl',1967],['Cricket World Cup',1975],['Rugby World Cup',1987],['Premier League',1992]] },
 
 // ─── Day 25 ─────────────────────────────────────────────────────────
-{ id:'us-cities-pop', theme:'geo', emoji:'🏙️', title:'US cities by population',
-  q:'Which city has *fewer* people? (city limits)', pick:'less', lo:'Fewest people', hi:'Most people', fmt:'people', minRatio:0.04,
-  source:'US Census Bureau, 2020 Census (city proper, not metro)', url:'https://www.census.gov/programs-surveys/decennial-census/decade/2020/2020-census-results.html',
-  items:[['Montpelier, VT',8074],['Juneau, AK',32255],['Burlington, VT',44743],['Santa Fe, NM',87505],['Providence, RI',190934],
-    ['Salt Lake City, UT',199723],['Anchorage, AK',291247],['Miami, FL',442241],['Atlanta, GA',498715],['Las Vegas, NV',641903],
-    ['Washington, D.C.',689545],['Seattle, WA',737015],['San Francisco, CA',873965],['Jacksonville, FL',949611],['San Diego, CA',1386932],
-    ['Phoenix, AZ',1608139],['Houston, TX',2304580],['Chicago, IL',2746388],['Los Angeles, CA',3898747],['New York, NY',8804190]] },
+{ id:'capitals-elevation', theme:'geo', emoji:'🏔️', title:'Capitals by elevation',
+  q:'Which capital sits *lower*?', pick:'less', lo:'Lowest', hi:'Highest', fmt:'m', minGap:20,
+  source:'City elevations from national surveys (city centre, rounded)', url:'https://en.wikipedia.org/wiki/List_of_capital_cities_by_elevation',
+  items:[['Baku',-28,'below sea level'],['London',11],['Paris',35],['Ottawa',70],['Moscow',156],['Canberra',578],['Madrid',667],
+    ['Ankara',938],['Tehran',1190],['Kathmandu',1400],['Nairobi',1795],['Mexico City',2240],['Addis Ababa',2355],['Bogotá',2640],
+    ['Quito',2850],['La Paz',3640,'seat of government']] },
 
 // ─── Day 26 ─────────────────────────────────────────────────────────
 { id:'events', theme:'history', emoji:'📜', title:'Historical events',
@@ -267,23 +266,15 @@ const CATEGORIES = [
     ['Moon landing',1969],['Fall of the Berlin Wall',1989],['September 11 attacks',2001]] },
 
 // ─── Day 27 ─────────────────────────────────────────────────────────
-{ id:'gestation', theme:'science', emoji:'🍼', title:'Animals by pregnancy length',
-  q:'Whose pregnancy is *shorter*?', pick:'less', lo:'Shortest', hi:'Longest', fmt:'days', minRatio:0.12,
-  source:'Typical gestation, AnAge database & Encyclopaedia Britannica', url:'https://genomics.senescence.info/species/',
-  items:[['Virginia opossum',13],['Golden hamster',16],['House mouse',20],['Rabbit',31],['House cat',65],
-    ['Lion',110],['Sheep',147],['White-tailed deer',200],['Chimpanzee',230],['Human',280],
-    ['Horse',340],['Dromedary camel',390],['Giraffe',450],['Orca',510],['African elephant',645]] },
+{ id:'us-cities-pop', theme:'geo', emoji:'🏙️', title:'US cities by population',
+  q:'Which city has *fewer* people? (city limits)', pick:'less', lo:'Fewest people', hi:'Most people', fmt:'people', minRatio:0.04,
+  source:'US Census Bureau, 2020 Census (city proper, not metro)', url:'https://www.census.gov/programs-surveys/decennial-census/decade/2020/2020-census-results.html',
+  items:[['Montpelier, VT',8074],['Juneau, AK',32255],['Burlington, VT',44743],['Santa Fe, NM',87505],['Providence, RI',190934],
+    ['Salt Lake City, UT',199723],['Anchorage, AK',291247],['Miami, FL',442241],['Atlanta, GA',498715],['Las Vegas, NV',641903],
+    ['Washington, D.C.',689545],['Seattle, WA',737015],['San Francisco, CA',873965],['Jacksonville, FL',949611],['San Diego, CA',1386932],
+    ['Phoenix, AZ',1608139],['Houston, TX',2304580],['Chicago, IL',2746388],['Los Angeles, CA',3898747],['New York, NY',8804190]] },
 
 // ─── Day 28 ─────────────────────────────────────────────────────────
-{ id:'south-cities', theme:'geo', emoji:'🧭', title:'Southern cities by latitude',
-  q:'Which city is farther *south*?', pick:'less', lo:'Farthest south', hi:'Farthest north', fmt:'lat', minGap:0.75,
-  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
-  items:[['Quito',-0.18],['Nairobi',-1.29],['Jakarta',-6.21],['Lima',-12.05],['Lusaka',-15.39],
-    ['Rio de Janeiro',-22.91],['Johannesburg',-26.20],['Brisbane',-27.47],['Perth',-31.95],['Santiago',-33.45],
-    ['Buenos Aires',-34.60],['Auckland',-36.85],['Melbourne',-37.81],['Wellington',-41.29],['Christchurch',-43.53],
-    ['Ushuaia',-54.80],['McMurdo Station',-77.85,'Antarctica']] },
-
-// ─── Day 29 ─────────────────────────────────────────────────────────
 { id:'words-foods', theme:'words', emoji:'🥨', title:'Food words by frequency',
   q:'Which word is *less* common in English?', pick:'less', lo:'Rarest', hi:'Most common', fmt:'permil', minRatio:0.15,
   source:'wordfreq 3.x (English: books, news, web, subtitles, social media)', url:'https://github.com/rspeer/wordfreq',
@@ -291,7 +282,7 @@ const CATEGORIES = [
     ['kale',2.40],['broccoli',3.16],['sushi',4.79],['banana',10.0],['cookie',11.7],
     ['soup',14.1],['pizza',26.9],['bread',31.6],['cheese',37.2],['apple',57.5],['coffee',72.4]] },
 
-// ─── Day 30 ─────────────────────────────────────────────────────────
+// ─── Day 29 ─────────────────────────────────────────────────────────
 { id:'tech-launch', theme:'culture', emoji:'📱', title:'Websites & apps',
   q:'Which launched *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
   source:'Public launch year', url:'https://www.britannica.com/technology',
@@ -299,17 +290,7 @@ const CATEGORIES = [
     ['YouTube',2005],['Twitter',2006],['iPhone',2007],['Spotify',2008],['Bitcoin',2009],
     ['Instagram',2010],['Snapchat',2011],['Zoom',2013],['Fortnite',2017],['ChatGPT',2022],['Threads',2023]] },
 
-// ─── Day 31 ─────────────────────────────────────────────────────────
-{ id:'lakes', theme:'geo', emoji:'🌊', title:'Lakes by area',
-  q:'Which lake is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'km2', minRatio:0.05,
-  source:'Surface area — USGS, Environment Canada & ILEC World Lake Database', url:'https://www.usgs.gov/',
-  items:[['Loch Ness',56,'Scotland'],['Lake Garda',370,'Italy'],['Lake Tahoe',490,'California/Nevada'],['Lake Geneva',580,'Switzerland/France'],
-    ['Lake Champlain',1269,'USA/Canada'],['Lake Peipus',3555,'Estonia/Russia'],['Lake Vänern',5650,'Sweden'],
-    ['Lake Titicaca',8372,'Peru/Bolivia'],['Lake Ladoga',17700,'Russia'],['Lake Ontario',18960],['Lake Erie',25700],
-    ['Lake Malawi',29600,'Africa'],['Lake Baikal',31500,'Russia'],['Lake Huron',59600],['Lake Victoria',68870,'Africa'],
-    ['Lake Superior',82100],['Caspian Sea',371000,"the world's largest lake"]] },
-
-// ─── Day 32 ─────────────────────────────────────────────────────────
+// ─── Day 30 ─────────────────────────────────────────────────────────
 { id:'scientists', theme:'history', emoji:'🔬', title:'Scientists',
   q:'Who was born *first*?', pick:'less', lo:'Born earliest', hi:'Born latest', fmt:'year', minGap:2,
   source:'Birth years, Encyclopaedia Britannica', url:'https://www.britannica.com/',
@@ -319,7 +300,16 @@ const CATEGORIES = [
     ['Nikola Tesla',1856],['Marie Curie',1867],['Albert Einstein',1879],['Niels Bohr',1885],
     ['Alan Turing',1912],['Richard Feynman',1918],['Stephen Hawking',1942]] },
 
-// ─── Day 33 ─────────────────────────────────────────────────────────
+// ─── Day 31 ─────────────────────────────────────────────────────────
+{ id:'box-office', theme:'culture', emoji:'🎟️', title:'Films by box office',
+  q:'Which film earned *less*? (worldwide)', pick:'less', lo:'Lowest gross', hi:'Highest gross', fmt:'usd', minRatio:0.08,
+  source:'Box Office Mojo, lifetime worldwide gross incl. re-releases (not adjusted for inflation)', url:'https://www.boxofficemojo.com/chart/ww_top_lifetime_gross/',
+  items:[['Pulp Fiction',213900000],['The Godfather',250300000],['Ghostbusters (1984)',296200000],['Gone with the Wind',402400000],
+    ['Jaws',476500000],['Forrest Gump',678200000],['E.T. the Extra-Terrestrial',797100000],['The Dark Knight',1006000000],
+    ['The Lord of the Rings: The Return of the King',1138000000],['Harry Potter and the Deathly Hallows – Part 2',1342000000],
+    ['Top Gun: Maverick',1496000000],['Jurassic World',1671000000],['Star Wars: The Force Awakens',2071000000],['Titanic',2264000000],['Avatar',2923000000]] },
+
+// ─── Day 32 ─────────────────────────────────────────────────────────
 { id:'sun-distance', theme:'science', emoji:'☀️', title:'Distance from the Sun',
   q:'Which orbits *closer* to the Sun? (average)', pick:'less', lo:'Closest in', hi:'Farthest out', fmt:'au', minRatio:0.05,
   source:'NASA JPL Small-Body Database & Planetary Fact Sheets (semi-major axis)', url:'https://ssd.jpl.nasa.gov/',
@@ -328,7 +318,33 @@ const CATEGORIES = [
     ['Uranus',19.19],['Neptune',30.07],['Pluto',39.48],['Haumea',43.1,'dwarf planet'],['Makemake',45.8,'dwarf planet'],
     ['Eris',67.9,'dwarf planet'],['Sedna',506,'average distance']] },
 
+// ─── Day 33 ─────────────────────────────────────────────────────────
+{ id:'airports', theme:'geo', emoji:'✈️', title:'Airports by passengers',
+  q:'Which airport has *fewer* passengers?', pick:'less', lo:'Quietest', hi:'Busiest', fmt:'count', unit:'passengers a year', minRatio:0.1,
+  source:'Airports Council International and airport reports, 2025 passengers', url:'https://en.wikipedia.org/wiki/List_of_busiest_airports_by_passenger_traffic',
+  items:[['Anchorage',5368921],['Reykjavík Keflavík',8159461],['Edinburgh',16970685],['Budapest',19632894],['Honolulu',21985522],
+    ['Nashville',25715851],['Zurich',32593966],['Dublin',36400000],['Sydney',42540000],['Toronto Pearson',47300000],
+    ['Las Vegas',55030375],['Bangkok Suvarnabhumi',62902183],['Paris Charles de Gaulle',72029407],['London Heathrow',84482126],
+    ['Dubai',95192160],['Atlanta',106302208]] },
+
 // ─── Day 34 ─────────────────────────────────────────────────────────
+{ id:'best-picture', theme:'culture', emoji:'🏆', title:'Best Picture winners',
+  q:'Which won Best Picture *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
+  source:'Academy of Motion Picture Arts and Sciences (film year)', url:'https://www.oscars.org/oscars/ceremonies',
+  items:[['Wings',1927],['Gone with the Wind',1939],['Casablanca',1943],['All About Eve',1950],['Ben-Hur',1959],
+    ['West Side Story',1961],['The Sound of Music',1965],['The Godfather',1972],['Rocky',1976],['Gandhi',1982],
+    ['Rain Man',1988],['The Silence of the Lambs',1991],['Forrest Gump',1994],['Titanic',1997],['Gladiator',2000],
+    ['The Return of the King',2003],['The Departed',2006],['Slumdog Millionaire',2008],['Parasite',2019],['Oppenheimer',2023]] },
+
+// ─── Day 35 ─────────────────────────────────────────────────────────
+{ id:'lifespan', theme:'science', emoji:'🐢', title:'Animals by lifespan',
+  q:'Which animal has the *shorter* lifespan? (typical)', pick:'less', lo:'Shortest-lived', hi:'Longest-lived', fmt:'life', minRatio:0.3,
+  source:'AnAge database and zoo references (typical lifespans, rounded)', url:'https://genomics.senescence.info/species/',
+  items:[['Mayfly (adult)',1/365],['House fly',28/365],['Worker honeybee',42/365],['Mouse',1.5],['Guinea pig',6],['Rabbit',10],
+    ['Cat',15],['Bald eagle',20,'approximate'],['Horse',28],['Chimpanzee',40],['Asian elephant',65],['Blue whale',90,'approximate'],['Galápagos tortoise',120,'approximate'],
+    ['Bowhead whale',200],['Greenland shark',400,'approximate']] },
+
+// ─── Day 36 ─────────────────────────────────────────────────────────
 { id:'americas-east', theme:'geo', emoji:'🧭', title:'Cities of the Americas by longitude',
   q:'Which city is farther *west*?', pick:'less', lo:'Farthest west', hi:'Farthest east', fmt:'lon', minGap:1,
   source:'City coordinates (city centre)', url:'https://www.latlong.net/',
@@ -337,25 +353,34 @@ const CATEGORIES = [
     ['Santiago',-70.67],['La Paz',-68.15],['Caracas',-66.90],['Halifax',-63.57],['Buenos Aires',-58.38],
     ['São Paulo',-46.63],['Rio de Janeiro',-43.17],['Recife',-34.88]] },
 
-// ─── Day 35 ─────────────────────────────────────────────────────────
-{ id:'olympics', theme:'sports', emoji:'🏅', title:'Summer Olympic hosts',
-  q:'Which city hosted *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:4,
-  source:'International Olympic Committee (first time each city hosted)', url:'https://olympics.com/en/olympic-games',
-  items:[['Athens',1896],['Paris',1900],['London',1908],['Stockholm',1912],['Amsterdam',1928],
-    ['Los Angeles',1932],['Berlin',1936],['Helsinki',1952],['Rome',1960],['Tokyo',1964],
-    ['Mexico City',1968],['Munich',1972],['Montreal',1976],['Moscow',1980],['Seoul',1988],
-    ['Barcelona',1992],['Atlanta',1996],['Sydney',2000],['Beijing',2008],['Rio de Janeiro',2016]] },
-
-// ─── Day 36 ─────────────────────────────────────────────────────────
-{ id:'disney', theme:'culture', emoji:'🏰', title:'Disney animated films',
-  q:'Which came out *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
-  source:'US theatrical release year', url:'https://www.disneyanimation.com/films/',
-  items:[['Snow White and the Seven Dwarfs',1937],['Pinocchio',1940],['Dumbo',1941],['Bambi',1942],['Cinderella',1950],
-    ['Peter Pan',1953],['Lady and the Tramp',1955],['Sleeping Beauty',1959],['One Hundred and One Dalmatians',1961],
-    ['The Jungle Book',1967],['The Little Mermaid',1989],['Beauty and the Beast',1991],['Aladdin',1992],
-    ['The Lion King',1994],['Mulan',1998],['Tangled',2010],['Frozen',2013],['Moana',2016],['Encanto',2021]] },
-
 // ─── Day 37 ─────────────────────────────────────────────────────────
+{ id:'letters', theme:'words', emoji:'🔠', title:'Letters by frequency',
+  q:'Which letter is used *less* in English?', pick:'less', lo:'Least used', hi:'Most used', fmt:'pct', minRatio:0.07,
+  source:'Letter frequency in English text (Lewand, Cryptological Mathematics)', url:'https://en.wikipedia.org/wiki/Letter_frequency',
+  items:[['Z',0.074],['Q',0.095],['J',0.153],['K',0.772],['V',0.978],
+    ['B',1.492],['Y',1.974],['F',2.228],['M',2.406],['C',2.782],
+    ['D',4.253],['H',6.094],['N',6.749],['O',7.507],
+    ['A',8.167],['T',9.056],['E',12.702]] },
+
+// ─── Day 38 ─────────────────────────────────────────────────────────
+{ id:'city-rainfall', theme:'geo', emoji:'☔', title:'Cities by rainfall',
+  q:'Which city gets *less* rain in a year?', pick:'less', lo:'Driest', hi:'Wettest', fmt:'mm', minRatio:0.15,
+  source:'NOAA and national weather services, long-term annual averages (rounded)', url:'https://en.wikipedia.org/wiki/List_of_cities_by_average_precipitation',
+  items:[['Cairo',25,'approximate'],['Las Vegas',106],['Phoenix',204],['Alice Springs',283],['Los Angeles',366],['Honolulu',432],
+    ['London',601],['Moscow',707],['Seattle',950],['New York',1270],['Tokyo',1598],['Hong Kong',2431],['Hilo, Hawaii',3200],
+    ['Monrovia',4600,'approximate'],['Cherrapunji, India',11777]] },
+
+// ─── Day 39 ─────────────────────────────────────────────────────────
+{ id:'wars', theme:'history', emoji:'⚔️', title:'Wars',
+  q:'Which war began *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
+  source:'Start years, Encyclopaedia Britannica', url:'https://www.britannica.com/',
+  items:[['Peloponnesian War',-431],['First Punic War',-264],["Hundred Years' War",1337],['Wars of the Roses',1455],
+    ["Thirty Years' War",1618],['English Civil War',1642],["Seven Years' War",1756],['American Revolutionary War',1775],
+    ['Napoleonic Wars',1803],['War of 1812',1812],['Crimean War',1853],['American Civil War',1861],
+    ['Franco-Prussian War',1870],['Second Boer War',1899],['World War I',1914],['World War II',1939],
+    ['Korean War',1950],['Vietnam War',1955],['Gulf War',1990]] },
+
+// ─── Day 40 ─────────────────────────────────────────────────────────
 { id:'us-states-highpoint', theme:'geo', emoji:'⛰️', title:'US states by highest point',
   q:"Which state's highest point is *lower*?", pick:'less', lo:'Lowest', hi:'Highest', fmt:'ft', minRatio:0.05,
   source:'USGS, highest point in each state', url:'https://www.usgs.gov/educational-resources/elevations-and-distances-united-states',
@@ -367,50 +392,21 @@ const CATEGORIES = [
     ['Texas',8751,'Guadalupe Peak'],['Oregon',11249,'Mount Hood'],['Montana',12799,'Granite Peak'],
     ['Hawaii',13796,'Mauna Kea'],['Alaska',20310,'Denali']] },
 
-// ─── Day 38 ─────────────────────────────────────────────────────────
-{ id:'monarchs', theme:'history', emoji:'👑', title:'English & British monarchs',
-  q:'Whose reign began *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
-  source:'The Royal Family — Kings and Queens of England and the UK', url:'https://www.royal.uk/kings-and-queens-1066',
-  items:[['William the Conqueror',1066],['Richard the Lionheart',1189],['Henry V',1413],['Richard III',1483],
-    ['Henry VIII',1509],['Elizabeth I',1558],['James I',1603],['Charles I',1625],['Charles II',1660],
-    ['William III',1689],['Anne',1702],['George I',1714],['George III',1760],['Victoria',1837],
-    ['Edward VII',1901],['George V',1910],['George VI',1936],['Elizabeth II',1952],['Charles III',2022]] },
-
-// ─── Day 39 ─────────────────────────────────────────────────────────
-{ id:'density', theme:'science', emoji:'⚖️', title:'Elements by density',
-  q:'Which element is *less dense*?', pick:'less', lo:'Least dense', hi:'Densest', fmt:'num', unit:'g/cm³', minRatio:0.05,
-  source:'CRC Handbook of Chemistry and Physics (at room temperature)', url:'https://pubchem.ncbi.nlm.nih.gov/periodic-table/',
-  items:[['Lithium',0.534],['Potassium',0.862],['Sodium',0.968],['Calcium',1.55],['Magnesium',1.738],
-    ['Silicon',2.329],['Aluminum',2.70],['Titanium',4.506],['Zinc',7.14],['Iron',7.874],
-    ['Copper',8.96],['Silver',10.49],['Lead',11.34],['Mercury',13.53],['Gold',19.30],
-    ['Platinum',21.45],['Osmium',22.59]] },
-
-// ─── Day 40 ─────────────────────────────────────────────────────────
-{ id:'asia-east', theme:'geo', emoji:'🧭', title:'Asian cities by longitude',
-  q:'Which city is farther *west*?', pick:'less', lo:'Farthest west', hi:'Farthest east', fmt:'lon', minGap:1.5,
-  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
-  items:[['Istanbul',28.98],['Jerusalem',35.22],['Baghdad',44.36],['Riyadh',46.72],['Tehran',51.39],
-    ['Dubai',55.27],['Karachi',67.01],['Kabul',69.21],['Mumbai',72.88],['New Delhi',77.21],
-    ['Kathmandu',85.32],['Dhaka',90.41],['Yangon',96.20],['Bangkok',100.50],['Singapore',103.82],
-    ['Jakarta',106.85],['Beijing',116.41],['Manila',120.98],['Seoul',126.98],['Tokyo',139.69]] },
-
 // ─── Day 41 ─────────────────────────────────────────────────────────
-{ id:'best-picture', theme:'culture', emoji:'🏆', title:'Best Picture winners',
-  q:'Which won Best Picture *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
-  source:'Academy of Motion Picture Arts and Sciences (film year)', url:'https://www.oscars.org/oscars/ceremonies',
-  items:[['Wings',1927],['Gone with the Wind',1939],['Casablanca',1943],['All About Eve',1950],['Ben-Hur',1959],
-    ['West Side Story',1961],['The Sound of Music',1965],['The Godfather',1972],['Rocky',1976],['Gandhi',1982],
-    ['Rain Man',1988],['The Silence of the Lambs',1991],['Forrest Gump',1994],['Titanic',1997],['Gladiator',2000],
-    ['The Return of the King',2003],['The Departed',2006],['Slumdog Millionaire',2008],['Parasite',2019],['Oppenheimer',2023]] },
+{ id:'words-age', theme:'words', emoji:'📖', title:'Words by age',
+  q:'Which word is *older*? (first recorded in English)', pick:'less', lo:'Oldest', hi:'Newest', fmt:'year', minGap:3,
+  source:'Online Etymology Dictionary and OED (earliest recorded use)', url:'https://www.etymonline.com/',
+  items:[['mother',900,'approximate'],['beef',1300,'approximate'],['coffee',1598],['tea',1655,'approximate'],['sandwich',1762],
+    ['scientist',1834],['boycott',1880],['television',1907],['jazz',1912],['robot',1923],['astronaut',1929],['genocide',1944],
+    ['nerd',1950],['laser',1960],['cyberspace',1982],['blog',1999],['selfie',2002]] },
 
 // ─── Day 42 ─────────────────────────────────────────────────────────
-{ id:'letters', theme:'words', emoji:'🔠', title:'Letters by frequency',
-  q:'Which letter is used *less* in English?', pick:'less', lo:'Least used', hi:'Most used', fmt:'pct', minRatio:0.07,
-  source:'Letter frequency in English text (Lewand, Cryptological Mathematics)', url:'https://en.wikipedia.org/wiki/Letter_frequency',
-  items:[['Z',0.074],['Q',0.095],['J',0.153],['K',0.772],['V',0.978],
-    ['B',1.492],['Y',1.974],['F',2.228],['M',2.406],['C',2.782],
-    ['D',4.253],['H',6.094],['N',6.749],['O',7.507],
-    ['A',8.167],['T',9.056],['E',12.702]] },
+{ id:'peppers', theme:'food', emoji:'🌶️', title:'Peppers by heat',
+  q:'Which pepper is *milder*?', pick:'less', lo:'Mildest', hi:'Hottest', fmt:'shu', minGap:100,
+  source:'Chile Pepper Institute and Guinness World Records (typical Scoville ratings)', url:'https://cpi.nmsu.edu/',
+  items:[['Bell pepper',0],['Banana pepper',250],['Cubanelle',500,'approximate'],['Poblano',1250],['Jalapeño',5000],['Serrano',16000],
+    ['Chile de árbol',25000],['Cayenne',40000],['Thai chili',75000],['Habanero',225000],['Red Savina habanero',577000],
+    ['Ghost pepper',1000000],['Trinidad Scorpion',1200000],['Carolina Reaper',1640000],['Pepper X',2690000]] },
 
 // ─── Day 43 ─────────────────────────────────────────────────────────
 { id:'rivers', theme:'geo', emoji:'🏞️', title:'Rivers by length',
@@ -421,16 +417,6 @@ const CATEGORIES = [
     ['Mississippi',3766],['Niger',4180],['Congo',4700],['Yellow River',5464],['Yangtze',6300],['Nile',6650]] },
 
 // ─── Day 44 ─────────────────────────────────────────────────────────
-{ id:'wars', theme:'history', emoji:'⚔️', title:'Wars',
-  q:'Which war began *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
-  source:'Start years, Encyclopaedia Britannica', url:'https://www.britannica.com/',
-  items:[['Peloponnesian War',-431],['First Punic War',-264],["Hundred Years' War",1337],['Wars of the Roses',1455],
-    ["Thirty Years' War",1618],['English Civil War',1642],["Seven Years' War",1756],['American Revolutionary War',1775],
-    ['Napoleonic Wars',1803],['War of 1812',1812],['Crimean War',1853],['American Civil War',1861],
-    ['Franco-Prussian War',1870],['Second Boer War',1899],['World War I',1914],['World War II',1939],
-    ['Korean War',1950],['Vietnam War',1955],['Gulf War',1990]] },
-
-// ─── Day 45 ─────────────────────────────────────────────────────────
 { id:'stars-distance', theme:'science', emoji:'✨', title:'Stars by distance',
   q:'Which star is *closer* to us?', pick:'less', lo:'Closest', hi:'Farthest', fmt:'ly', minRatio:0.08,
   source:'Hipparcos & Gaia parallax measurements', url:'https://www.cosmos.esa.int/web/gaia',
@@ -439,7 +425,25 @@ const CATEGORIES = [
     ['Spica',250],['Canopus',310],['Polaris',433],['Betelgeuse',550,'estimates range 500–650'],['Rigel',860],
     ['Deneb',2600,'estimates vary widely']] },
 
+// ─── Day 45 ─────────────────────────────────────────────────────────
+{ id:'south-cities', theme:'geo', emoji:'🧭', title:'Southern cities by latitude',
+  q:'Which city is farther *south*?', pick:'less', lo:'Farthest south', hi:'Farthest north', fmt:'lat', minGap:0.75,
+  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
+  items:[['Quito',-0.18],['Nairobi',-1.29],['Jakarta',-6.21],['Lima',-12.05],['Lusaka',-15.39],
+    ['Rio de Janeiro',-22.91],['Johannesburg',-26.20],['Brisbane',-27.47],['Perth',-31.95],['Santiago',-33.45],
+    ['Buenos Aires',-34.60],['Auckland',-36.85],['Melbourne',-37.81],['Wellington',-41.29],['Christchurch',-43.53],
+    ['Ushuaia',-54.80],['McMurdo Station',-77.85,'Antarctica']] },
+
 // ─── Day 46 ─────────────────────────────────────────────────────────
+{ id:'venues', theme:'sports', emoji:'🏟️', title:'Sports venues by capacity',
+  q:'Which venue holds *fewer* people?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'int', unit:'seats', minRatio:0.05,
+  source:'Official venue capacities', url:'https://en.wikipedia.org/wiki/List_of_stadiums_by_capacity',
+  items:[['Crucible Theatre (snooker)',980],['Cameron Indoor Stadium',9314],['Wimbledon Centre Court',14979],['Madison Square Garden',19812],
+    ["Lord's Cricket Ground",31100],['Fenway Park',37755],['Yankee Stadium',46537],['Dodger Stadium',56000],['SoFi Stadium',70240],
+    ['Maracanã',78838],['Wembley Stadium',90000],['Melbourne Cricket Ground',100024],['Michigan Stadium',107601],
+    ['Narendra Modi Stadium',132000],['Indianapolis Motor Speedway',257325,'permanent seating']] },
+
+// ─── Day 47 ─────────────────────────────────────────────────────────
 { id:'time-zones', theme:'geo', emoji:'🕰️', title:'Cities by time zone',
   q:'Whose clock is *behind*? (standard time)', pick:'less', lo:'Furthest behind', hi:'Furthest ahead', fmt:'utc', minGap:0.25,
   source:'IANA Time Zone Database (standard time, ignoring daylight saving)', url:'https://www.iana.org/time-zones',
@@ -448,7 +452,7 @@ const CATEGORIES = [
     ['Dubai',4],['Kabul',4.5],['New Delhi',5.5],['Kathmandu',5.75],['Bangkok',7],
     ['Beijing',8],['Tokyo',9],['Sydney',10],['Auckland',12]] },
 
-// ─── Day 47 ─────────────────────────────────────────────────────────
+// ─── Day 48 ─────────────────────────────────────────────────────────
 { id:'buildings', theme:'culture', emoji:'🏗️', title:'Famous structures by height',
   q:'Which is *shorter*?', pick:'less', lo:'Shortest', hi:'Tallest', fmt:'m', minRatio:0.05,
   source:'Council on Tall Buildings and Urban Habitat (architectural height) & official sites', url:'https://www.skyscrapercenter.com/',
@@ -458,17 +462,24 @@ const CATEGORIES = [
     ['Willis Tower',442,'Chicago'],['Taipei 101',508],['One World Trade Center',541],['Shanghai Tower',632],
     ['Merdeka 118',679,'Kuala Lumpur'],['Burj Khalifa',828,'Dubai']] },
 
-// ─── Day 48 ─────────────────────────────────────────────────────────
-{ id:'painters', theme:'history', emoji:'🖼️', title:'Painters',
-  q:'Who was born *first*?', pick:'less', lo:'Born earliest', hi:'Born latest', fmt:'year', minGap:3,
-  source:'Birth years, Encyclopaedia Britannica', url:'https://www.britannica.com/art/painting',
-  items:[['Giotto',1267,'approximate'],['Jan van Eyck',1390,'approximate'],['Sandro Botticelli',1445,'approximate'],
-    ['Leonardo da Vinci',1452],['Michelangelo',1475],['Raphael',1483],['Caravaggio',1571],['Rembrandt',1606],
-    ['Johannes Vermeer',1632],['Francisco Goya',1746],['J. M. W. Turner',1775],['Claude Monet',1840],
-    ['Vincent van Gogh',1853],['Gustav Klimt',1862],['Henri Matisse',1869],['Pablo Picasso',1881],
-    ["Georgia O'Keeffe",1887],['Salvador Dalí',1904],['Andy Warhol',1928]] },
-
 // ─── Day 49 ─────────────────────────────────────────────────────────
+{ id:'lakes', theme:'geo', emoji:'🌊', title:'Lakes by area',
+  q:'Which lake is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'km2', minRatio:0.05,
+  source:'Surface area — USGS, Environment Canada & ILEC World Lake Database', url:'https://www.usgs.gov/',
+  items:[['Loch Ness',56,'Scotland'],['Lake Garda',370,'Italy'],['Lake Tahoe',490,'California/Nevada'],['Lake Geneva',580,'Switzerland/France'],
+    ['Lake Champlain',1269,'USA/Canada'],['Lake Peipus',3555,'Estonia/Russia'],['Lake Vänern',5650,'Sweden'],
+    ['Lake Titicaca',8372,'Peru/Bolivia'],['Lake Ladoga',17700,'Russia'],['Lake Ontario',18960],['Lake Erie',25700],
+    ['Lake Malawi',29600,'Africa'],['Lake Baikal',31500,'Russia'],['Lake Huron',59600],['Lake Victoria',68870,'Africa'],
+    ['Lake Superior',82100],['Caspian Sea',371000,"the world's largest lake"]] },
+
+// ─── Day 50 ─────────────────────────────────────────────────────────
+{ id:'fruit-sugar', theme:'food', emoji:'🍎', title:'Fruit by sugar',
+  q:'Which has *less* sugar per 100 g?', pick:'less', lo:'Least sugar', hi:'Most sugar', fmt:'num', unit:'g sugar per 100 g', minRatio:0.1,
+  source:'USDA FoodData Central (raw unless dried)', url:'https://fdc.nal.usda.gov/',
+  items:[['Avocado',0.66],['Lime',1.69],['Lemon',2.5],['Cranberries',4.04],['Strawberries',4.89],['Watermelon',6.2],['Orange',9.35],
+    ['Apple',10.4],['Banana',12.2],['Mango',13.7],['Grapes',15.5],['Prunes',38.1],['Dried figs',47.9],['Raisins',59.2],['Medjool dates',66.5]] },
+
+// ─── Day 51 ─────────────────────────────────────────────────────────
 { id:'country-highpoint', theme:'geo', emoji:'⛰️', title:'Countries by highest point',
   q:'Whose highest point is *lower*?', pick:'less', lo:'Lowest', hi:'Highest', fmt:'m', minRatio:0.025,
   source:'CIA World Factbook (highest point)', url:'https://www.cia.gov/the-world-factbook/field/elevation/',
@@ -479,7 +490,25 @@ const CATEGORIES = [
     ['Tanzania',5895,'Kilimanjaro'],['United States',6190,'Denali'],['Argentina',6961,'Aconcagua'],
     ['Pakistan',8611,'K2'],['Nepal',8849,'Mount Everest']] },
 
-// ─── Day 50 ─────────────────────────────────────────────────────────
+// ─── Day 52 ─────────────────────────────────────────────────────────
+{ id:'space-missions', theme:'science', emoji:'🚀', title:'Space missions',
+  q:'Which launched *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
+  source:'NASA Space Science Data Coordinated Archive (launch dates)', url:'https://nssdc.gsfc.nasa.gov/',
+  items:[['Sputnik 1',1957],['Vostok 1 (first human in space)',1961],['Luna 9 (first Moon landing)',1966],['Apollo 11',1969],
+    ['Pioneer 10',1972],['Viking 1',1975],['Voyager 1',1977],['First Space Shuttle flight',1981],['Mir space station',1986],
+    ['Hubble Space Telescope',1990],['Mars Pathfinder',1996],['International Space Station',1998],['Spirit rover',2003],
+    ['New Horizons',2006],['Curiosity rover',2011],['First crewed SpaceX Dragon',2020],['James Webb Space Telescope',2021]] },
+
+// ─── Day 53 ─────────────────────────────────────────────────────────
+{ id:'us-cities-north', theme:'geo', emoji:'🧭', title:'US cities by latitude',
+  q:'Which city is farther *south*?', pick:'less', lo:'Farthest south', hi:'Farthest north', fmt:'lat', minGap:0.75,
+  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
+  items:[['Anchorage',61.22],['Juneau',58.30],['Seattle',47.61],['Duluth',46.79],['Minneapolis',44.98],
+    ['Boston',42.36],['New York',40.71],['Denver',39.74],['San Francisco',37.77],['Nashville',36.16],
+    ['Los Angeles',34.05],['Dallas',32.78],['El Paso',31.76],['Houston',29.76],['Tampa',27.95],
+    ['Miami',25.76],['Honolulu',21.31]] },
+
+// ─── Day 54 ─────────────────────────────────────────────────────────
 { id:'deep-time', theme:'science', emoji:'🦕', title:'Deep time',
   q:'Which happened *first*?', pick:'more', lo:'Earliest', hi:'Most recent', fmt:'ago', minRatio:0.2,
   source:'Approximate dates — International Commission on Stratigraphy, NASA & Smithsonian', url:'https://stratigraphy.org/chart',
@@ -489,7 +518,15 @@ const CATEGORIES = [
     ['Neanderthals die out',40e3],['Peak of the last Ice Age',20e3],['Farming begins',12e3],
     ['Great Pyramid built',4.5e3],['Rome founded',2.78e3]] },
 
-// ─── Day 51 ─────────────────────────────────────────────────────────
+// ─── Day 55 ─────────────────────────────────────────────────────────
+{ id:'city-coldest-month', theme:'geo', emoji:'🥶', title:'Cities by coldest month',
+  q:'Whose coldest month is *colder*?', pick:'less', lo:'Coldest winter', hi:'Mildest winter', fmt:'degc', minGap:2,
+  source:'1991–2020 climate normals: mean temperature of the coldest month', url:'https://en.wikipedia.org/wiki/List_of_cities_by_average_temperature',
+  items:[['Yakutsk',-38.6],['Yellowknife',-25.6],['Ulaanbaatar',-21.6],['Winnipeg',-16.4],['Montreal',-9.7],['Moscow',-6.2],
+    ['Chicago',-3.2],['New York',0.9],['London',5.2],['Rome',7.5],['Lisbon',11.5],['Los Angeles',14.2],['Miami',20.1],
+    ['Honolulu',23.1],['Singapore',26.5]] },
+
+// ─── Day 56 ─────────────────────────────────────────────────────────
 { id:'songs', theme:'culture', emoji:'🎵', title:'Hit songs',
   q:'Which song came out *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
   source:'Original single release year', url:'https://www.billboard.com/',
@@ -499,25 +536,7 @@ const CATEGORIES = [
     ['...Baby One More Time',1998],['Crazy in Love',2003],['Umbrella',2007],['Rolling in the Deep',2010],
     ['Uptown Funk',2014],['Shape of You',2017],['Blinding Lights',2019]] },
 
-// ─── Day 52 ─────────────────────────────────────────────────────────
-{ id:'us-cities-north', theme:'geo', emoji:'🧭', title:'US cities by latitude',
-  q:'Which city is farther *south*?', pick:'less', lo:'Farthest south', hi:'Farthest north', fmt:'lat', minGap:0.75,
-  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
-  items:[['Anchorage',61.22],['Juneau',58.30],['Seattle',47.61],['Duluth',46.79],['Minneapolis',44.98],
-    ['Boston',42.36],['New York',40.71],['Denver',39.74],['San Francisco',37.77],['Nashville',36.16],
-    ['Los Angeles',34.05],['Dallas',32.78],['El Paso',31.76],['Houston',29.76],['Tampa',27.95],
-    ['Miami',25.76],['Honolulu',21.31]] },
-
-// ─── Day 53 ─────────────────────────────────────────────────────────
-{ id:'companies', theme:'history', emoji:'🏢', title:'Companies',
-  q:'Which was founded *first*?', pick:'less', lo:'Oldest', hi:'Newest', fmt:'year', minGap:1,
-  source:'Founding years, company histories', url:'https://www.britannica.com/money',
-  items:[['Beretta',1526],["Hudson's Bay Company",1670],['Guinness',1759],['Colgate',1806],['Procter & Gamble',1837],
-    ['Levi Strauss & Co.',1853],['Nintendo',1889],['Ford Motor Company',1903],['Disney',1923],['Toyota',1937],
-    ['Sony',1946],['Intel',1968],['Microsoft',1975],['Apple',1976],['Amazon',1994],
-    ['Google',1998],['Tesla',2003],['Facebook',2004]] },
-
-// ─── Day 54 ─────────────────────────────────────────────────────────
+// ─── Day 57 ─────────────────────────────────────────────────────────
 { id:'us-parks', theme:'geo', emoji:'🌲', title:'US national parks by area',
   q:'Which national park is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'acres', minRatio:0.1,
   source:'National Park Service, Land Resource Division acreage reports', url:'https://irma.nps.gov/Stats/',
@@ -528,16 +547,15 @@ const CATEGORIES = [
     ['Yellowstone',2219791,'Wyoming/Montana/Idaho'],['Death Valley',3408407,'California/Nevada'],['Denali',4740911,'Alaska'],
     ['Wrangell–St. Elias',8323146,'Alaska']] },
 
-// ─── Day 55 ─────────────────────────────────────────────────────────
-{ id:'atomic-number', theme:'science', emoji:'⚛️', title:'Elements by atomic number',
-  q:'Which has the *lower* atomic number?', pick:'less', lo:'Lowest', hi:'Highest', fmt:'atomic', minGap:1,
-  source:'IUPAC Periodic Table of the Elements', url:'https://iupac.org/what-we-do/periodic-table-of-elements/',
-  items:[['Hydrogen',1],['Helium',2],['Carbon',6],['Oxygen',8],['Sodium',11],
-    ['Silicon',14],['Chlorine',17],['Potassium',19],['Iron',26],['Copper',29],
-    ['Silver',47],['Tin',50],['Iodine',53],['Tungsten',74],['Platinum',78],
-    ['Gold',79],['Mercury',80],['Lead',82],['Uranium',92],['Plutonium',94]] },
+// ─── Day 58 ─────────────────────────────────────────────────────────
+{ id:'languages', theme:'words', emoji:'🗣️', title:'Languages by native speakers',
+  q:'Which language has *fewer* native speakers?', pick:'less', lo:'Fewest speakers', hi:'Most speakers', fmt:'count', unit:'native speakers', minRatio:0.15,
+  source:'Ethnologue (2026; earlier editions for languages under 50 million)', url:'https://en.wikipedia.org/wiki/List_of_languages_by_number_of_native_speakers',
+  items:[['Icelandic',330000,'approximate'],['Maltese',520000,'approximate'],['Finnish',5000000,'approximate'],['Swedish',10000000,'approximate'],
+    ['Greek',13000000,'approximate'],['Dutch',25000000,'approximate'],['Polish',39000000,'approximate'],['Italian',60000000],['Korean',82000000],
+    ['Japanese',124000000],['Russian',145000000],['Portuguese',252000000],['English',372000000],['Spanish',487000000],['Mandarin Chinese',988000000]] },
 
-// ─── Day 56 ─────────────────────────────────────────────────────────
+// ─── Day 59 ─────────────────────────────────────────────────────────
 { id:'africa-area', theme:'geo', emoji:'🌍', title:'African countries by area',
   q:'Which country is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'km2',
   source:'CIA World Factbook (total area)', url:'https://www.cia.gov/the-world-factbook/field/area/country-comparison/',
@@ -546,7 +564,24 @@ const CATEGORIES = [
     ['Nigeria',923768],['Ethiopia',1104300],['South Africa',1219090],['Libya',1759540],['Sudan',1861484],
     ['Algeria',2381740]] },
 
-// ─── Day 57 ─────────────────────────────────────────────────────────
+// ─── Day 60 ─────────────────────────────────────────────────────────
+{ id:'companies', theme:'history', emoji:'🏢', title:'Companies',
+  q:'Which was founded *first*?', pick:'less', lo:'Oldest', hi:'Newest', fmt:'year', minGap:1,
+  source:'Founding years, company histories', url:'https://www.britannica.com/money',
+  items:[['Beretta',1526],["Hudson's Bay Company",1670],['Guinness',1759],['Colgate',1806],['Procter & Gamble',1837],
+    ['Levi Strauss & Co.',1853],['Nintendo',1889],['Ford Motor Company',1903],['Disney',1923],['Toyota',1937],
+    ['Sony',1946],['Intel',1968],['Microsoft',1975],['Apple',1976],['Amazon',1994],
+    ['Google',1998],['Tesla',2003],['Facebook',2004]] },
+
+// ─── Day 61 ─────────────────────────────────────────────────────────
+{ id:'park-visitors', theme:'geo', emoji:'🏞️', title:'US national parks by visitors',
+  q:'Which national park gets *fewer* visitors?', pick:'less', lo:'Fewest visitors', hi:'Most visitors', fmt:'count', unit:'visitors in 2025', minRatio:0.065,
+  source:'National Park Service visitor use statistics, 2025 recreation visits', url:'https://irma.nps.gov/Stats/',
+  items:[['Gates of the Arctic',14923],['Isle Royale',29091],['Dry Tortugas',89355],['Great Basin',161210],['Congaree',287833],
+    ['Big Bend',568104],['Everglades',778198],['Death Valley',1320134],['Arches',1511740],['Bryce Canyon',1967367],
+    ['Joshua Tree',2932644],['Glacier',3136557],['Grand Teton',3800648],['Grand Canyon',4430653],['Great Smoky Mountains',11527939]] },
+
+// ─── Day 62 ─────────────────────────────────────────────────────────
 { id:'us-states-admission', theme:'history', emoji:'⭐', title:'US states by statehood',
   q:'Which state joined the Union *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
   source:'National Archives — dates of statehood', url:'https://www.archives.gov/',
@@ -555,7 +590,7 @@ const CATEGORIES = [
     ['California',1850],['Oregon',1859],['West Virginia',1863],['Nebraska',1867],['Colorado',1876],
     ['Washington',1889],['Utah',1896],['Oklahoma',1907],['Arizona',1912],['Hawaii',1959]] },
 
-// ─── Day 58 ─────────────────────────────────────────────────────────
+// ─── Day 63 ─────────────────────────────────────────────────────────
 { id:'europe-north', theme:'geo', emoji:'🧭', title:'European cities by latitude',
   q:'Which city is farther *south*?', pick:'less', lo:'Farthest south', hi:'Farthest north', fmt:'lat', minGap:0.75,
   source:'City coordinates (city centre)', url:'https://www.latlong.net/',
@@ -563,7 +598,86 @@ const CATEGORIES = [
     ['Amsterdam',52.37],['Brussels',50.85],['Paris',48.86],['Zurich',47.38],['Milan',45.46],
     ['Marseille',43.30],['Barcelona',41.39],['Lisbon',38.72],['Seville',37.39],['Valletta',35.90]] },
 
-// ─── Day 59 ─────────────────────────────────────────────────────────
+// ─── Day 64 ─────────────────────────────────────────────────────────
+{ id:'olympic-medals', theme:'sports', emoji:'🥇', title:'Countries by Olympic medals',
+  q:'Which country has won *fewer* Summer Olympic medals?', pick:'less', lo:'Fewest medals', hi:'Most medals', fmt:'int', unit:'medals', minRatio:0.08,
+  source:'All-time Summer Olympics medal table, through Paris 2024', url:'https://en.wikipedia.org/wiki/All-time_Olympic_Games_medal_table',
+  items:[['Iceland',4],['Mongolia',31],['Ireland',42],['Ethiopia',62],['Mexico',77],['Jamaica',94],['Kenya',124],['Brazil',170],
+    ['Cuba',244],['South Korea',320],['Netherlands',357],['Japan',542],['Australia',594],['Italy',658],['China',727],['France',824],
+    ['Great Britain',986],['United States',2774]] },
+
+// ─── Day 65 ─────────────────────────────────────────────────────────
+{ id:'caffeine', theme:'food', emoji:'☕', title:'Drinks by caffeine',
+  q:'Which has *less* caffeine? (per serving)', pick:'less', lo:'Least caffeine', hi:'Most caffeine', fmt:'mg', minRatio:0.1,
+  source:'Mayo Clinic caffeine chart and manufacturers (typical serving)', url:'https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/in-depth/caffeine/art-20049372',
+  items:[['Decaf coffee',2,'8 oz cup'],['Hot chocolate',5,'8 oz cup'],['Kombucha',15,'8 oz, approximate'],['Green tea',28,'8 oz cup'],
+    ['Coca-Cola',34,'12 oz can'],['Diet Coke',46,'12 oz can'],['Mountain Dew',54,'12 oz can'],['Espresso',63,'1 shot'],
+    ['Red Bull',80,'8.4 oz can'],['Brewed coffee',95,'8 oz cup'],['Monster Energy',160,'16 oz can'],['5-hour Energy',200,'2 oz shot'],
+    ['Starbucks Pike Place, grande',310,'16 oz'],['Starbucks Pike Place, venti',410,'20 oz'],['Death Wish Coffee',472,'12 oz cup']] },
+
+// ─── Day 66 ─────────────────────────────────────────────────────────
+{ id:'us-states-area', theme:'geo', emoji:'🇺🇸', title:'US states by area',
+  q:'Which state is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'mi2', minRatio:0.05,
+  source:'US Census Bureau (total area incl. water)', url:'https://www.census.gov/geographies/reference-files/2010/geo/state-area.html',
+  items:[['Rhode Island',1545],['Delaware',2489],['Connecticut',5543],['New Jersey',8723],['Hawaii',10932],
+    ['Maryland',12406],['West Virginia',24230],['Maine',35380],['Kentucky',40408],['Pennsylvania',46054],
+    ['New York',54555],['Georgia',59425],['Florida',65758],['Kansas',82278],['Colorado',104094],
+    ['Arizona',113990],['Montana',147040],['California',163695],['Texas',268596],['Alaska',665384]] },
+
+// ─── Day 67 ─────────────────────────────────────────────────────────
+{ id:'density', theme:'science', emoji:'⚖️', title:'Elements by density',
+  q:'Which element is *less dense*?', pick:'less', lo:'Least dense', hi:'Densest', fmt:'num', unit:'g/cm³', minRatio:0.05,
+  source:'CRC Handbook of Chemistry and Physics (at room temperature)', url:'https://pubchem.ncbi.nlm.nih.gov/periodic-table/',
+  items:[['Lithium',0.534],['Potassium',0.862],['Sodium',0.968],['Calcium',1.55],['Magnesium',1.738],
+    ['Silicon',2.329],['Aluminum',2.70],['Titanium',4.506],['Zinc',7.14],['Iron',7.874],
+    ['Copper',8.96],['Silver',10.49],['Lead',11.34],['Mercury',13.53],['Gold',19.30],
+    ['Platinum',21.45],['Osmium',22.59]] },
+
+// ─── Day 68 ─────────────────────────────────────────────────────────
+{ id:'asia-east', theme:'geo', emoji:'🧭', title:'Asian cities by longitude',
+  q:'Which city is farther *west*?', pick:'less', lo:'Farthest west', hi:'Farthest east', fmt:'lon', minGap:1.5,
+  source:'City coordinates (city centre)', url:'https://www.latlong.net/',
+  items:[['Istanbul',28.98],['Jerusalem',35.22],['Baghdad',44.36],['Riyadh',46.72],['Tehran',51.39],
+    ['Dubai',55.27],['Karachi',67.01],['Kabul',69.21],['Mumbai',72.88],['New Delhi',77.21],
+    ['Kathmandu',85.32],['Dhaka',90.41],['Yangon',96.20],['Bangkok',100.50],['Singapore',103.82],
+    ['Jakarta',106.85],['Beijing',116.41],['Manila',120.98],['Seoul',126.98],['Tokyo',139.69]] },
+
+// ─── Day 69 ─────────────────────────────────────────────────────────
+{ id:'gestation', theme:'science', emoji:'🍼', title:'Animals by pregnancy length',
+  q:'Whose pregnancy is *shorter*?', pick:'less', lo:'Shortest', hi:'Longest', fmt:'days', minRatio:0.12,
+  source:'Typical gestation, AnAge database & Encyclopaedia Britannica', url:'https://genomics.senescence.info/species/',
+  items:[['Virginia opossum',13],['Golden hamster',16],['House mouse',20],['Rabbit',31],['House cat',65],
+    ['Lion',110],['Sheep',147],['White-tailed deer',200],['Chimpanzee',230],['Human',280],
+    ['Horse',340],['Dromedary camel',390],['Giraffe',450],['Orca',510],['African elephant',645]] },
+
+// ─── Day 70 ─────────────────────────────────────────────────────────
+{ id:'monarchs', theme:'history', emoji:'👑', title:'English & British monarchs',
+  q:'Whose reign began *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:2,
+  source:'The Royal Family — Kings and Queens of England and the UK', url:'https://www.royal.uk/kings-and-queens-1066',
+  items:[['William the Conqueror',1066],['Richard the Lionheart',1189],['Henry V',1413],['Richard III',1483],
+    ['Henry VIII',1509],['Elizabeth I',1558],['James I',1603],['Charles I',1625],['Charles II',1660],
+    ['William III',1689],['Anne',1702],['George I',1714],['George III',1760],['Victoria',1837],
+    ['Edward VII',1901],['George V',1910],['George VI',1936],['Elizabeth II',1952],['Charles III',2022]] },
+
+// ─── Day 71 ─────────────────────────────────────────────────────────
+{ id:'atomic-number', theme:'science', emoji:'⚛️', title:'Elements by atomic number',
+  q:'Which has the *lower* atomic number?', pick:'less', lo:'Lowest', hi:'Highest', fmt:'atomic', minGap:1,
+  source:'IUPAC Periodic Table of the Elements', url:'https://iupac.org/what-we-do/periodic-table-of-elements/',
+  items:[['Hydrogen',1],['Helium',2],['Carbon',6],['Oxygen',8],['Sodium',11],
+    ['Silicon',14],['Chlorine',17],['Potassium',19],['Iron',26],['Copper',29],
+    ['Silver',47],['Tin',50],['Iodine',53],['Tungsten',74],['Platinum',78],
+    ['Gold',79],['Mercury',80],['Lead',82],['Uranium',92],['Plutonium',94]] },
+
+// ─── Day 72 ─────────────────────────────────────────────────────────
+{ id:'disney', theme:'culture', emoji:'🏰', title:'Disney animated films',
+  q:'Which came out *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
+  source:'US theatrical release year', url:'https://www.disneyanimation.com/films/',
+  items:[['Snow White and the Seven Dwarfs',1937],['Pinocchio',1940],['Dumbo',1941],['Bambi',1942],['Cinderella',1950],
+    ['Peter Pan',1953],['Lady and the Tramp',1955],['Sleeping Beauty',1959],['One Hundred and One Dalmatians',1961],
+    ['The Jungle Book',1967],['The Little Mermaid',1989],['Beauty and the Beast',1991],['Aladdin',1992],
+    ['The Lion King',1994],['Mulan',1998],['Tangled',2010],['Frozen',2013],['Moana',2016],['Encanto',2021]] },
+
+// ─── Day 73 ─────────────────────────────────────────────────────────
 { id:'discovery', theme:'science', emoji:'🧪', title:'Elements by discovery',
   q:'Which element was discovered *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:1,
   source:'Royal Society of Chemistry periodic table (year of discovery)', url:'https://www.rsc.org/periodic-table',
@@ -572,14 +686,24 @@ const CATEGORIES = [
     ['Gallium',1875],['Fluorine',1886],['Argon',1894],['Neon',1898],['Francium',1939],
     ['Plutonium',1940],['Einsteinium',1952],['Tennessine',2010]] },
 
-// ─── Day 60 ─────────────────────────────────────────────────────────
-{ id:'us-states-area', theme:'geo', emoji:'🇺🇸', title:'US states by area',
-  q:'Which state is *smaller*?', pick:'less', lo:'Smallest', hi:'Biggest', fmt:'mi2', minRatio:0.05,
-  source:'US Census Bureau (total area incl. water)', url:'https://www.census.gov/geographies/reference-files/2010/geo/state-area.html',
-  items:[['Rhode Island',1545],['Delaware',2489],['Connecticut',5543],['New Jersey',8723],['Hawaii',10932],
-    ['Maryland',12406],['West Virginia',24230],['Maine',35380],['Kentucky',40408],['Pennsylvania',46054],
-    ['New York',54555],['Georgia',59425],['Florida',65758],['Kansas',82278],['Colorado',104094],
-    ['Arizona',113990],['Montana',147040],['California',163695],['Texas',268596],['Alaska',665384]] },
+// ─── Day 74 ─────────────────────────────────────────────────────────
+{ id:'painters', theme:'history', emoji:'🖼️', title:'Painters',
+  q:'Who was born *first*?', pick:'less', lo:'Born earliest', hi:'Born latest', fmt:'year', minGap:3,
+  source:'Birth years, Encyclopaedia Britannica', url:'https://www.britannica.com/art/painting',
+  items:[['Giotto',1267,'approximate'],['Jan van Eyck',1390,'approximate'],['Sandro Botticelli',1445,'approximate'],
+    ['Leonardo da Vinci',1452],['Michelangelo',1475],['Raphael',1483],['Caravaggio',1571],['Rembrandt',1606],
+    ['Johannes Vermeer',1632],['Francisco Goya',1746],['J. M. W. Turner',1775],['Claude Monet',1840],
+    ['Vincent van Gogh',1853],['Gustav Klimt',1862],['Henri Matisse',1869],['Pablo Picasso',1881],
+    ["Georgia O'Keeffe",1887],['Salvador Dalí',1904],['Andy Warhol',1928]] },
+
+// ─── Day 75 ─────────────────────────────────────────────────────────
+{ id:'olympics', theme:'sports', emoji:'🏅', title:'Summer Olympic hosts',
+  q:'Which city hosted *first*?', pick:'less', lo:'Earliest', hi:'Latest', fmt:'year', minGap:4,
+  source:'International Olympic Committee (first time each city hosted)', url:'https://olympics.com/en/olympic-games',
+  items:[['Athens',1896],['Paris',1900],['London',1908],['Stockholm',1912],['Amsterdam',1928],
+    ['Los Angeles',1932],['Berlin',1936],['Helsinki',1952],['Rome',1960],['Tokyo',1964],
+    ['Mexico City',1968],['Munich',1972],['Montreal',1976],['Moscow',1980],['Seoul',1988],
+    ['Barcelona',1992],['Atlanta',1996],['Sydney',2000],['Beijing',2008],['Rio de Janeiro',2016]] },
 
 ];
 

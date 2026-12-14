@@ -567,6 +567,13 @@
     permil: v => [`${auto(v)}`, 'per million words'],
     pct:    v => [`${auto(v)}%`, 'of letters'],
     atomic: v => [`No. ${v}`],
+    count:  (v, c) => [v >= 1e6 ? big(v, '') : nf(Math.round(v)), c.unit],
+    usd:    v => [v >= 1e9 ? `$${auto(v / 1e9)} billion` : `$${auto(v / 1e6)} million`],
+    mm:     v => [`${nf(v)} mm`, `${auto(v / 25.4)} in`],
+    shu:    v => [`${nf(v)} SHU`, 'Scoville heat units'],
+    mg:     v => [`${nf(v)} mg`, 'caffeine'],
+    life:   v => { const d = Math.round(v * 365);
+      return d < 60 ? [`${d} day${d === 1 ? '' : 's'}`] : v < 2 ? [`${Math.round(v * 12)} months`] : [`${auto(v)} years`]; },
   };
   function fmtValue(cat, item) {
     const [main, alt] = FORMATS[cat.fmt](item[1], cat);
