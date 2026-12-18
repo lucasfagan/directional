@@ -238,17 +238,19 @@ const stageArt = (() => {
       const w = canvas.width,
         row = seed % 3 === 0 ? 1 : 2,
         gap = ROWS.gap[row],
-        count = Math.floor(w / gap),
-        i = 2 + Math.floor(seat(seed * 7 + 3) * Math.max(1, count - 4)),
         s = ROWS.s[row],
+        // A seat in the middle fifth of the room, so the asker and runner stay on screen on a phone.
+        target = w * (0.4 + 0.2 * seat(seed * 7 + 3)),
+        i = Math.round((target - 6 * s - 1 - (row % 2) * 11) / gap),
         x = i * gap + (row % 2) * 11 + 1,
         top = ROWS.y[row] - 2 + (i % 2) - 5 * s,
         center = x + 6 * s,
-        side = center < w / 2 ? -1 : 1;
+        // The runner stops on the side nearer the middle, entering from that edge.
+        side = center < w / 2 ? 1 : -1;
       return new Promise((done) => {
         qa = {
           id: (row + 1) * 31 + i,
-          fromX: side < 0 ? -20 : w + 20,
+          fromX: side > 0 ? w + 20 : -20,
           toX: center + side * (row === 2 ? 42 : 36),
           start: performance.now(),
           handed: false,
