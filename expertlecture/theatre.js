@@ -15,8 +15,13 @@ const stageArt = (() => {
   let qa = null;
   const ROWS = { y: [67, 92, 125], s: [1, 1.45, 2], gap: [18, 26, 35] };
   // Q&A timeline (ms): walk over, the asker stands up, the mic is passed across, then the question.
-  const WALK_MS = 2600, STAND_MS = 3000, PASS_MS = 3500, HAND_MS = 4200, DONE_MS = 4400;
-  const qaTime = () => (motion.matches ? Infinity : performance.now() - qa.start);
+  // It plays even with reduced motion: it's slow, and it's how the player knows who's asking.
+  const WALK_MS = 3200, STAND_MS = 3800, PASS_MS = 4500, HAND_MS = 5300, DONE_MS = 5700;
+  const qaTime = () => performance.now() - qa.start;
+  // The host: the same staff member walks out with the mic to introduce the lecture, then leaves.
+  let host = null;
+  const HOST_WALK_MS = 2200, HOST_LEAVE_MS = 1600;
+  const walkStep = () => Math.floor(performance.now() / 140) % 2;
   const crowdLevel = () => (performance.now() < burstUntil ? burst : base);
   const CLAP = [0, 0.25, 0.6, 0.9, 1];
   const seat = (id) => {
@@ -146,6 +151,7 @@ const stageArt = (() => {
       }
     }
     if (qa) runner();
+    if (host) hostDraw();
     rect(0, 157, w, 35, '#985b48');
     rect(0, 159, w, 3, '#e2a468');
     for (let i = 0; i < w / 48; i++) {
@@ -160,58 +166,95 @@ const stageArt = (() => {
     rect(center + 12, 155, 5, 6, '#3b3045');
     rect(center + 12, 154, 4, 2, '#d8c2a3');
   }
-  // The runner: full height, dark staff shirt and a lanyard. Walks along the front row, waits for
-  // the asker to stand, then passes the mic across in a little arc.
-  function runner() {
+  // A staff member: full height, dark shirt and a lanyard. `arm` is the hand nearer `lead`:
+  // "down", "reach" (passing the mic) or "mic" (held up to speak). Returns the mic hand's position.
+  function staff(x, step, lead, arm) {
     const s = 2,
-      e = qaTime(),
-      t = Math.min(1, e / WALK_MS),
-      eased = 1 - (1 - t) ** 2,
-      x = qa.fromX + (qa.toX - qa.fromX) * eased,
-      step = t < 1 ? Math.floor(performance.now() / 140) % 2 : 2,
       ox = x - 6 * s,
       oy = 157 - 26 * s,
       box = (a, b, bw, bh, c) => rect(ox + a * s, oy + b * s, bw * s, bh * s, c);
     const legs = '#1c1626', shirt = '#2b2236', skinTone = '#c98973';
-    const lead = qa.toX > qa.fromX ? 11 : 0; // the hand nearest the asker
-    const reaching = e >= PASS_MS && e < HAND_MS;
     box(step === 0 ? 2 : step === 1 ? 4 : 3, 17, 2, 9, legs);
     box(step === 0 ? 8 : step === 1 ? 6 : 7, 17, 2, 9, legs);
     box(1, 8, 10, 9, shirt);
     box(6, 9, 1, 5, '#fdce77');
     box(lead ? 0 : 11, 9, 1, 6, shirt);
     box(lead ? 0 : 11, 15, 1, 1, skinTone);
-    if (reaching) {
+    let hand;
+    if (arm === 'reach') {
       box(lead ? 11 : -2, 9, 3, 1, shirt);
       box(lead ? 14 : -3, 9, 1, 1, skinTone);
+      hand = { x: ox + (lead ? 11 : 0) * s, y: oy + 11 * s };
+    } else if (arm === 'mic') {
+      box(lead, 9, 1, 3, shirt);
+      box(lead ? 10 : 1, 7, 1, 3, shirt);
+      box(lead ? 10 : 1, 6, 1, 1, skinTone);
+      hand = { x: ox + (lead ? 10 : 1) * s, y: oy + 2 * s };
     } else {
       box(lead, 9, 1, 6, shirt);
       box(lead, 15, 1, 1, skinTone);
+      hand = { x: ox + (lead ? 11 : 0) * s, y: oy + 11 * s };
     }
     box(3, 1, 7, 7, skinTone);
     box(2, 0, 8, 2, '#362d42');
     box(4, 4, 1, 1, '#34273d');
     box(8, 4, 1, 1, '#34273d');
     box(5, 6, 3, 1, '#753e4c');
+    return hand;
+  }
+  const mic = (mx, my, s = 2) => {
+    rect(mx, my + 2 * s, s, 3 * s, '#3b3045');
+    rect(mx - s / 2, my, 2 * s, 2 * s, '#e8e0d0');
+  };
+  // The runner walks along the front row, waits for the asker to stand, then passes the mic across
+  // in a little arc.
+  function runner() {
+    const e = qaTime(),
+      t = Math.min(1, e / WALK_MS),
+      eased = 1 - (1 - t) ** 2,
+      x = qa.fromX + (qa.toX - qa.fromX) * eased,
+      lead = qa.toX > qa.fromX ? 11 : 0; // the hand nearest the asker
+    const from = staff(x, t < 1 ? walkStep() : 2, lead, e >= PASS_MS && e < HAND_MS ? 'reach' : 'down');
     // The mic: in the runner's hand, then flying over, then (drawn by face()) in the asker's.
-    const from = { x: ox + (lead ? 11 : 0) * s, y: oy + 11 * s };
-    const mic = (mx, my) => {
-      rect(mx, my + 2 * s, s, 3 * s, '#3b3045');
-      rect(mx - s / 2, my, 2 * s, 2 * s, '#e8e0d0');
-    };
-    if (e < PASS_MS) mic(from.x, from.y - s);
+    if (e < PASS_MS) mic(from.x, from.y - 2);
     else if (e < HAND_MS) {
       const p = (e - PASS_MS) / (HAND_MS - PASS_MS);
-      mic(from.x + (qa.micX - from.x) * p, from.y - s + (qa.micY - from.y) * p - Math.sin(Math.PI * p) * 16);
+      mic(from.x + (qa.micX - from.x) * p, from.y - 2 + (qa.micY - from.y) * p - Math.sin(Math.PI * p) * 16);
     }
     if (e >= DONE_MS && !qa.handed) {
       qa.handed = true;
       qa.done();
     }
   }
+  // The host walks in to a spot beside the lectern, speaks into the mic, then walks back out.
+  function hostDraw() {
+    const now = performance.now();
+    let x, step;
+    if (!host.leaving) {
+      const t = Math.min(1, (now - host.start) / HOST_WALK_MS);
+      x = host.fromX + (host.toX - host.fromX) * (1 - (1 - t) ** 2);
+      step = t < 1 ? walkStep() : 2;
+      if (t >= 1 && !host.arrived) {
+        host.arrived = true;
+        setTimeout(host.onArrive);
+      }
+    } else {
+      const t = Math.min(1, (now - host.leaveStart) / HOST_LEAVE_MS);
+      if (t >= 1) {
+        const left = host.onLeave;
+        host = null;
+        setTimeout(left);
+        return;
+      }
+      x = host.toX + (host.fromX - host.toX) * t * t;
+      step = walkStep();
+    }
+    const hand = staff(x, step, host.fromX < host.toX ? 11 : 0, host.leaving ? 'down' : 'mic');
+    mic(hand.x, hand.y - 3);
+  }
   function animate() {
     draw();
-    if (qa && !qa.handed) requestAnimationFrame(animate);
+    if ((qa && !qa.handed) || (host && (!host.arrived || host.leaving))) requestAnimationFrame(animate);
   }
 
   let timer;
@@ -266,7 +309,38 @@ const stageArt = (() => {
     },
     endAsk() {
       qa = null;
+      host = null;
       draw();
+    },
+    // The host walks out and resolves with the point above their head (CSS pixels from the
+    // canvas's top left) once in place; leave() walks them off and resolves when they're gone.
+    introduce() {
+      const w = canvas.width,
+        toX = Math.round(w / 2 - 30),
+        fromLeft = true;
+      return new Promise((done) => {
+        host = {
+          fromX: fromLeft ? -20 : w + 20,
+          toX,
+          start: performance.now(),
+          arrived: false,
+          leaving: false,
+          onArrive: () => {
+            const scale = canvas.clientWidth / w;
+            done({ x: toX * scale, y: (157 - 52 - 3) * scale });
+          },
+        };
+        animate();
+      });
+    },
+    leave() {
+      return new Promise((done) => {
+        if (!host) return done();
+        host.leaving = true;
+        host.leaveStart = performance.now();
+        host.onLeave = done;
+        animate();
+      });
     },
     // A reaction that lasts `ms`, then the crowd settles.
     react(level, ms = 3500) {

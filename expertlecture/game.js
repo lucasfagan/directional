@@ -347,8 +347,7 @@ byId('start').onclick = async () => {
       const track = micTrack();
       track.onended = () => backToLobby('The microphone disconnected. Reconnect it and start again.');
       const mic = context.createMediaStreamSource(stream);
-      // Wait for real input before revealing the prompt.
-      statusLine.textContent = 'Say “mic check” to open the curtain.';
+      // Wait until the microphone delivers sound (any at all) before raising the curtain.
       await new Promise((resolve, reject) => {
         const timeout = setTimeout(
           () => reject(new Error('No sound reached the microphone. Check your input and try again.')),
@@ -381,8 +380,28 @@ byId('start').onclick = async () => {
     byId('topic').textContent = prompt.text;
     byId('cheer').hidden = true;
     byId('lobby').hidden = true;
-    byId('live').hidden = false;
+    // The curtain opens on the host, who introduces the lecture. Nothing is recorded yet.
+    state = 'intro';
+    capture.port.onmessage = null;
+    statusLine.textContent = '';
     byId('stage').classList.add('open');
+    await sleep(1000);
+    if (id !== operation) return;
+    const at = await stageArt.introduce();
+    if (id !== operation) return;
+    say(at, ['Welcome, everyone! Please put your hands together for today’s expert lecturer.']);
+    stageArt.react(2, 2800);
+    await sleep(3000);
+    if (id !== operation) return;
+    say(at, [`Today’s subject, from the world of ${prompt.field || 'everything'}:`, ['b', prompt.text],
+      'One minute, no notes. Take it away!']);
+    await sleep(3600);
+    if (id !== operation) return;
+    byId('bubble').hidden = true;
+    stageArt.react(3, 2600);
+    await stageArt.leave();
+    if (id !== operation) return;
+    byId('live').hidden = false;
     statusLine.textContent = 'You have the floor.';
     resetEndEarly();
     byId('end-early').hidden = false;
@@ -431,6 +450,24 @@ async function finish() {
   closeCurtain();
 }
 
+// A speech bubble over the point `at` (from stageArt), kept on the stage. Parts are text, or
+// [tag, text] for an element such as ['b', 'Credit cards'].
+function say(at, parts) {
+  const canvas = byId('audience'), bubble = byId('bubble');
+  byId('bubble-text').replaceChildren(...parts.flatMap((part, i) => {
+    const node = Array.isArray(part) ? Object.assign(document.createElement(part[0]), { textContent: part[1] }) : part;
+    return i ? [' ', node] : [node];
+  }));
+  bubble.hidden = false;
+  bubble.style.animation = 'none';
+  void bubble.offsetWidth; // replay the pop for each new line
+  bubble.style.animation = '';
+  const half = bubble.offsetWidth / 2, room = byId('stage').clientWidth;
+  bubble.style.left = Math.max(half + 6, Math.min(room - half - 6, canvas.offsetLeft + at.x)) + 'px';
+  bubble.style.top = canvas.offsetTop + at.y + 'px';
+  bubble.style.setProperty('--tail', canvas.offsetLeft + at.x - parseFloat(bubble.style.left) + 'px');
+}
+
 // ---------- Q&A ----------
 // The curtain drops, then reopens on a mic runner who brings the microphone to one seat. That
 // person asks the question that would most complete the lecture, and the speaker has 15 seconds.
@@ -461,16 +498,10 @@ async function questionTime(id) {
   byId('clock').textContent = '0:' + ANSWER;
   byId('clock').classList.remove('low');
   byId('stage').classList.add('open');
-  await sleep(900);
+  await sleep(1100); // let the curtain open fully before the runner walks in
   const at = await stageArt.ask(TEST ? Math.floor(Math.random() * 1000) : playDay + 17);
   if (id !== operation) return;
-  const canvas = byId('audience'), bubble = byId('bubble');
-  byId('bubble-text').textContent = question;
-  bubble.hidden = false;
-  const half = bubble.offsetWidth / 2, room = byId('stage').clientWidth;
-  bubble.style.left = Math.max(half + 6, Math.min(room - half - 6, canvas.offsetLeft + at.x)) + 'px';
-  bubble.style.top = canvas.offsetTop + at.y + 'px';
-  bubble.style.setProperty('--tail', canvas.offsetLeft + at.x - parseFloat(bubble.style.left) + 'px');
+  say(at, [question]);
   await sleep(2000); // a moment to read the question before the clock starts
   if (id !== operation) return;
   if (TEST_AUDIO && params.get('answer')) await playTestAudio(params.get('answer'));

@@ -501,3 +501,4 @@ mark.hl:focus-visible, mark.hl.selected { outline: 2px solid var(--cream); outli
   #ladder li { font-size: 0.55rem; }
   #ladder li span { font-size: 1rem; }
 }
+#bubble b { display: block; font-size: 1.3em; color: #8a2a46; margin: 2px 0; }
