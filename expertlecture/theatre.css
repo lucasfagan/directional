@@ -418,6 +418,7 @@ header a { text-decoration: none; font-weight: bold; }
 #score-num small { font-size: 1rem; color: #dcbca8; text-shadow: none; }
 #tier-name { font-size: 1.35rem; font-weight: bold; }
 #community { color: #87d5ad; font-size: 0.9rem; }
+#pct-note { color: #dcbca8; font-size: 0.8rem; margin-bottom: 4px; }
 #ladder {
   list-style: none;
   display: grid;

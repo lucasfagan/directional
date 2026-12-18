@@ -36,9 +36,10 @@
 <div id="score-card">
   <div id="score-num"></div>
   <div id="tier-name"></div>
+  <div id="pct-note" hidden>compared with everyday adults given the same subject</div>
   <div id="community"></div>
 </div>
-<ol id="ladder" aria-label="Knowledge level"></ol>
+<ol id="ladder" aria-label="Percentile band"></ol>
 <div id="missed" class="panel"><h3>What you missed</h3><ol id="missed-list"></ol></div>
 <div id="lecture" class="panel"><h3>Your lecture</h3>
 <p class="legend"><span class="hl good">earned points</span> <span class="hl partial">partly right</span> <span class="hl wrong">wrong</span> · tap one for the judge’s note</p>
@@ -47,7 +48,7 @@
 <ul id="unplaced"></ul></div>
 <div class="actions"><button id="share" hidden>Share ⇪</button><button id="copy">Copy result</button><button id="again" hidden>Play again</button></div>
 <details><summary>How scoring works</summary>
-<p>An AI judge scores what you got right, takes points off for anything false, and places you on the ladder. Filler and stumbles don’t count. If you’re cooking in your first 30 seconds, the audience gives you a standing ovation and 30 more seconds. Afterwards someone in the audience asks one question, and your 15-second answer counts too. You can end early, but unused time doesn’t earn anything.</p>
+<p>An AI judge estimates your percentile: how your lecture ranks against everyday adults given the same subject and the same time, no preparation. Most people know a little about most things, so an ordinary lecture is around the 50th. Every correct point moves you up; only clearly false claims cost a few, and saying something unhelpful costs nothing. Filler and stumbles don’t count. If you’re cooking in your first 30 seconds, the audience gives you a standing ovation and 30 more seconds. Afterwards someone in the audience asks one question, and your 15-second answer can only add to your score. You can end early, but unused time doesn’t earn anything.</p>
 <ul id="tier-guide"></ul></details>
 <details id="card-box"><summary>What the judges were listening for</summary>
 <p id="card-basics"></p>

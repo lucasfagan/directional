@@ -4,7 +4,10 @@
 const SUPABASE_URL = 'https://qnlzjddurxpfszhitreb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_s0MLm4hC1PUsCwAK4HszUg_lLCQWmau';
 const REFEREE = SUPABASE_URL + '/functions/v1/lecture/';
-const STATS_DAY_OFFSET = 1000000; // shared `scores` table; see CLAUDE.md for the other games' offsets
+// Shared `scores` table; see CLAUDE.md for the other games' offsets. Percentile scores (from Dec 18,
+// 2026) post at +1100000; the earlier 0-100 knowledge scores stay at +1000000.
+const STATS_DAY_OFFSET = 1100000;
+const OLD_STATS_DAY_OFFSET = 1000000;
 const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026 (Eastern) = lecture #1
 const PUZZLE_TZ = 'America/New_York';
 const ARCHIVE_DAYS = 7;
@@ -19,16 +22,34 @@ const HISTORY_KEY = 'expertlecture_v1';
 const startedKey = (d) => 'expertlecture_started_' + d;
 const postedKey = (d) => 'expertlecture_posted_' + d;
 
+// The score is a percentile: where the lecture ranks among everyday adults given the same subject.
 const TIERS = [
-  { min: 0, emoji: '🤐', name: 'Speechless', note: 'Nothing relevant was said.' },
-  { min: 10, emoji: '🖍️', name: 'Elementary schooler', note: 'Knows the word, but never says what it is.' },
-  { min: 25, emoji: '🎒', name: 'Middle schooler', note: 'A basic correct definition or answer.' },
-  { min: 40, emoji: '📓', name: 'High schooler', note: 'The definition plus several correct facts.' },
-  { min: 55, emoji: '🎓', name: 'College student', note: 'Explains how or why, and connects ideas.' },
-  { min: 70, emoji: '🔬', name: 'Specialist', note: 'Accurate depth, precise specifics, nuance.' },
-  { min: 85, emoji: '🏛️', name: 'Expert', note: 'What a leading expert would lead with.' },
+  { min: 1, emoji: '🤐', name: 'Tongue-tied', note: 'Little or nothing relevant.' },
+  { min: 20, emoji: '🌱', name: 'Beginner', note: 'A loose idea, short of what most people would say.' },
+  { min: 40, emoji: '🙂', name: 'Typical', note: 'About what the average person could say.' },
+  { min: 60, emoji: '📓', name: 'Well-read', note: 'The basic idea plus some correct specifics.' },
+  { min: 80, emoji: '🎓', name: 'Sharp', note: 'Explains how and why it works; most people couldn’t.' },
+  { min: 90, emoji: '🔬', name: 'Specialist', note: 'Depth and precision few people have.' },
+  { min: 97, emoji: '🏛️', name: 'Expert', note: 'The talk a genuine expert would give.' },
 ];
-const tierIndex = (score) => TIERS.reduce((best, t, i) => (score >= t.min ? i : best), 0);
+// Results graded before the switch were a 0-100 knowledge level.
+const OLD_TIERS = [
+  { min: 0, emoji: '🤐', name: 'Speechless' },
+  { min: 10, emoji: '🖍️', name: 'Elementary schooler' },
+  { min: 25, emoji: '🎒', name: 'Middle schooler' },
+  { min: 40, emoji: '📓', name: 'High schooler' },
+  { min: 55, emoji: '🎓', name: 'College student' },
+  { min: 70, emoji: '🔬', name: 'Specialist' },
+  { min: 85, emoji: '🏛️', name: 'Expert' },
+];
+const isPct = (entry) => entry.scale === 'pct';
+const tiersFor = (entry) => (isPct(entry) ? TIERS : OLD_TIERS);
+const tierIndex = (score, tiers = TIERS) => tiers.reduce((best, t, i) => (score >= t.min ? i : best), 0);
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+// "92nd percentile" for new results, "44/100" for old ones.
+const scoreLabel = (entry) => (isPct(entry) ? `${ordinal(entry.score)} percentile` : `${entry.score}/100`);
+// 0-100 on either scale, for the audience's mood: a percentile of 50 is an ordinary talk.
+const strength = (entry) => (isPct(entry) ? entry.score : Math.min(99, entry.score + 20));
 
 const byId = (id) => document.getElementById(id);
 const statusLine = byId('status');
@@ -498,6 +519,7 @@ async function grade(id) {
       question,
       answer,
       score: result.score,
+      scale: result.scale,
       grade: result,
       archive: playDay !== today,
       test: TEST,
@@ -564,7 +586,9 @@ function showResult(entry, fresh = false) {
   lastEntry = entry;
   state = 'done';
   const g = entry.grade;
-  const t = tierIndex(entry.score);
+  const tiers = tiersFor(entry);
+  const t = tierIndex(entry.score, tiers);
+  const level = strength(entry);
   byId('theatre').classList.remove('live-game');
   byId('theatre').classList.add('finished');
   byId('stage').classList.add('open');
@@ -579,19 +603,25 @@ function showResult(entry, fresh = false) {
   byId('back-today').hidden = entry.dayIndex === today || TEST;
   byId('again').hidden = !TEST;
 
-  const mood = entry.score >= 85 ? 'stars' : entry.score >= 70 ? 'hearts' : entry.score >= 55 ? 'smile'
-    : entry.score >= 25 ? 'neutral' : 'angry';
-  stageArt.set(mood, entry.score >= 55);
-  // A fresh result gets a send-off: a standing ovation for experts, polite applause further down.
-  const ovation = entry.score >= 85 ? 4 : entry.score >= 70 ? 3 : entry.score >= 55 ? 2 : entry.score >= 40 ? 1 : 0;
+  const mood = level >= 95 ? 'stars' : level >= 85 ? 'hearts' : level >= 65 ? 'smile'
+    : level >= 30 ? 'neutral' : 'angry';
+  stageArt.set(mood, level >= 65);
+  // A fresh result gets a send-off: a standing ovation for the best, polite applause further down.
+  const ovation = level >= 95 ? 4 : level >= 85 ? 3 : level >= 65 ? 2 : level >= 45 ? 1 : 0;
   if (fresh && ovation) stageArt.react(ovation, 6000);
 
-  byId('score-num').replaceChildren(String(entry.score));
-  addText(byId('score-num'), 'small', '/100');
-  byId('tier-name').textContent = `${TIERS[t].emoji} ${TIERS[t].name}`;
+  if (isPct(entry)) {
+    byId('score-num').replaceChildren(ordinal(entry.score));
+    addText(byId('score-num'), 'small', ' percentile');
+  } else {
+    byId('score-num').replaceChildren(String(entry.score));
+    addText(byId('score-num'), 'small', '/100');
+  }
+  byId('tier-name').textContent = `${tiers[t].emoji} ${tiers[t].name}`;
+  byId('pct-note').hidden = !isPct(entry);
   byId('community').textContent = entry.encore ? '👏 Standing ovation: +30 seconds' : '';
-  fillList(byId('ladder'), TIERS, (li, tier) => {
-    const i = TIERS.indexOf(tier);
+  fillList(byId('ladder'), tiers, (li, tier) => {
+    const i = tiers.indexOf(tier);
     addText(li, 'span', tier.emoji);
     li.append(tier.name);
     if (i < t) li.className = 'reached';
@@ -717,7 +747,7 @@ function showTranscript(entry, highlights) {
 
 // ---------- Community stats (shared `scores` table) ----------
 async function communityStats(entry) {
-  const dayIndex = entry.dayIndex + STATS_DAY_OFFSET;
+  const dayIndex = entry.dayIndex + (isPct(entry) ? STATS_DAY_OFFSET : OLD_STATS_DAY_OFFSET);
   const auth = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
   try {
     if (!lsGet(postedKey(entry.dayIndex), false)) {
@@ -749,11 +779,12 @@ async function communityStats(entry) {
 
 // ---------- Share ----------
 function shareText(entry) {
-  const t = tierIndex(entry.score);
-  const ladder = TIERS.map((_, i) => (i <= t ? '🟨' : '⬛')).join('');
+  const tiers = tiersFor(entry);
+  const t = tierIndex(entry.score, tiers);
+  const ladder = tiers.map((_, i) => (i <= t ? '🟨' : '⬛')).join('');
   return [
     `🎭 Expert Lecture #${entry.puzzleNum}${entry.archive ? ' (archive)' : ''}`,
-    `${TIERS[t].emoji} ${TIERS[t].name} · ${entry.score}/100${entry.encore ? ' · 👏 standing ovation' : ''}`,
+    `${scoreLabel(entry)}${isPct(entry) ? ' lecture' : ''} · ${tiers[t].emoji} ${tiers[t].name}${entry.encore ? ' · 👏 standing ovation' : ''}`,
     ladder,
     'directional.global/expertlecture',
   ].join('\n');
@@ -813,7 +844,7 @@ function renderArchive() {
     const r = past[d];
     const button = addText(li, 'button', `#${d + 1} · ${dayLabel(d)}${r ? '' : ' ▸'}`, 'play');
     button.onclick = () => play(d);
-    addText(li, 'span', r ? `${r.text} · ${TIERS[tierIndex(r.score)].emoji} ${r.score}/100` : '', 'past');
+    addText(li, 'span', r ? `${r.text} · ${tiersFor(r)[tierIndex(r.score, tiersFor(r))].emoji} ${scoreLabel(r)}` : '', 'past');
   });
 }
 
@@ -826,8 +857,8 @@ window.addEventListener('pageshow', (event) => {
 });
 
 fillList(byId('tier-guide'), TIERS, (li, t) => {
-  const max = TIERS[TIERS.indexOf(t) + 1]?.min - 1 || 100;
-  li.textContent = `${t.emoji} ${t.name} (${t.min}–${max}): ${t.note}`;
+  const max = TIERS[TIERS.indexOf(t) + 1]?.min - 1 || 99;
+  li.textContent = `${t.emoji} ${t.name} (${ordinal(t.min)}–${ordinal(max)}): ${t.note}`;
 });
 byId('puzzle-label').textContent = TEST ? 'Test mode' : `#${today + 1} · ${dayLabel(today)}`;
 renderArchive();
