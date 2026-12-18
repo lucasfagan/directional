@@ -240,7 +240,7 @@ async function askEncore() {
       byId('cheer-reason').textContent = 'You’re cooking, keep it up!';
       stageArt.set('smile', true);
       stageArt.react(4, 5000);
-      statusLine.textContent = 'You earned 30 extra seconds. Keep going!';
+      statusLine.textContent = 'Standing ovation! You earned 30 more seconds.';
     } else if (state === 'recording') {
       statusLine.textContent = 'Finish your thought before the curtain call.';
     }
@@ -589,7 +589,7 @@ function showResult(entry, fresh = false) {
   byId('score-num').replaceChildren(String(entry.score));
   addText(byId('score-num'), 'small', '/100');
   byId('tier-name').textContent = `${TIERS[t].emoji} ${TIERS[t].name}`;
-  byId('community').textContent = entry.encore ? '⏱️ Earned +30 seconds' : '';
+  byId('community').textContent = entry.encore ? '👏 Standing ovation: +30 seconds' : '';
   fillList(byId('ladder'), TIERS, (li, tier) => {
     const i = TIERS.indexOf(tier);
     addText(li, 'span', tier.emoji);
@@ -735,7 +735,7 @@ async function communityStats(entry) {
     const beat = scores.filter((s) => s < entry.score).length;
     const pct = Math.round((beat / (scores.length - 1)) * 100);
     byId('community').textContent =
-      `${scores.length} lecturers today · you beat ${pct}% of them` + (entry.encore ? ' · ⏱️ +30 s' : '');
+      `${scores.length} lecturers today · you beat ${pct}% of them` + (entry.encore ? ' · 👏 standing ovation' : '');
     entry.beat = pct;
   } catch {}
 }
@@ -746,7 +746,7 @@ function shareText(entry) {
   const ladder = TIERS.map((_, i) => (i <= t ? '🟨' : '⬛')).join('');
   return [
     `🎭 Expert Lecture #${entry.puzzleNum}${entry.archive ? ' (archive)' : ''}`,
-    `${TIERS[t].emoji} ${TIERS[t].name} · ${entry.score}/100${entry.encore ? ' · ⏱️ +30s' : ''}`,
+    `${TIERS[t].emoji} ${TIERS[t].name} · ${entry.score}/100${entry.encore ? ' · 👏 standing ovation' : ''}`,
     ladder,
     'directional.global/expertlecture',
   ].join('\n');

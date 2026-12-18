@@ -14,7 +14,9 @@ const stageArt = (() => {
   // Q&A: a mic runner walks in from the side to one seat and hands over a microphone.
   let qa = null;
   const ROWS = { y: [67, 92, 125], s: [1, 1.45, 2], gap: [18, 26, 35] };
-  const WALK_MS = 2600;
+  // Q&A timeline (ms): walk over, the asker stands up, the mic is passed across, then the question.
+  const WALK_MS = 2600, STAND_MS = 3000, PASS_MS = 3500, HAND_MS = 4200, DONE_MS = 4400;
+  const qaTime = () => (motion.matches ? Infinity : performance.now() - qa.start);
   const crowdLevel = () => (performance.now() < burstUntil ? burst : base);
   const CLAP = [0, 0.25, 0.6, 0.9, 1];
   const seat = (id) => {
@@ -33,7 +35,8 @@ const stageArt = (() => {
   function face(x, y, s, id, frame, level) {
     const expression = currentMood;
     const r = seat(id);
-    const asking = qa?.handed && qa.id === id;
+    const asking = qa?.id === id && qaTime() >= STAND_MS;
+    const holdsMic = asking && qaTime() >= HAND_MS;
     const standing = asking || level >= 4 || (level === 3 && r < 0.35);
     const clapping = !asking && level > 0 && r < CLAP[level];
     let mood = asking ? 'smile' : expression;
@@ -93,10 +96,13 @@ const stageArt = (() => {
       box(4, 6, 1, 1, '#753e4c');
       box(8, 6, 1, 1, '#753e4c');
     }
-    if (asking) {
+    if (holdsMic) {
       box(8, 8, 2, 2, complexion);
-      box(8, 5, 2, 3, '#3b3045');
-      box(8, 4, 2, 1, '#d8c2a3');
+      box(8, 5, 1.5, 3, '#3b3045');
+      box(7.5, 3.5, 2.5, 2, '#e8e0d0');
+    } else if (asking) {
+      // Standing up, reaching out for the mic.
+      box(8, 8, 2, 2, complexion);
     } else if (clapping && !celebrating) {
       const shut = motion.matches || (frame + id) % 2 === 0;
       box(shut ? 4 : 2, 9, 2, 2, complexion);
@@ -139,7 +145,7 @@ const stageArt = (() => {
         face(x + 1, y - 2 + (i % 2), s, (row + 1) * 31 + i, frame, level);
       }
     }
-    if (qa) runner(w);
+    if (qa) runner();
     rect(0, 157, w, 35, '#985b48');
     rect(0, 159, w, 3, '#e2a468');
     for (let i = 0; i < w / 48; i++) {
@@ -154,34 +160,51 @@ const stageArt = (() => {
     rect(center + 12, 155, 5, 6, '#3b3045');
     rect(center + 12, 154, 4, 2, '#d8c2a3');
   }
-  // The runner: full height, dark staff shirt and a lanyard, walking along the front row.
-  function runner(w) {
+  // The runner: full height, dark staff shirt and a lanyard. Walks along the front row, waits for
+  // the asker to stand, then passes the mic across in a little arc.
+  function runner() {
     const s = 2,
-      t = Math.min(1, (performance.now() - qa.start) / WALK_MS),
-      eased = motion.matches ? 1 : 1 - (1 - t) ** 2,
+      e = qaTime(),
+      t = Math.min(1, e / WALK_MS),
+      eased = 1 - (1 - t) ** 2,
       x = qa.fromX + (qa.toX - qa.fromX) * eased,
-      walking = t < 1 && !motion.matches,
-      step = walking ? Math.floor(performance.now() / 140) % 2 : 2,
-      box = (a, b, bw, bh, c) => rect(x - 6 * s + a * s, 157 - 26 * s + b * s, bw * s, bh * s, c);
+      step = t < 1 ? Math.floor(performance.now() / 140) % 2 : 2,
+      ox = x - 6 * s,
+      oy = 157 - 26 * s,
+      box = (a, b, bw, bh, c) => rect(ox + a * s, oy + b * s, bw * s, bh * s, c);
     const legs = '#1c1626', shirt = '#2b2236', skinTone = '#c98973';
+    const lead = qa.toX > qa.fromX ? 11 : 0; // the hand nearest the asker
+    const reaching = e >= PASS_MS && e < HAND_MS;
     box(step === 0 ? 2 : step === 1 ? 4 : 3, 17, 2, 9, legs);
     box(step === 0 ? 8 : step === 1 ? 6 : 7, 17, 2, 9, legs);
     box(1, 8, 10, 9, shirt);
     box(6, 9, 1, 5, '#fdce77');
-    box(0, 9, 1, 6, shirt);
-    box(11, 9, 1, 6, shirt);
-    box(0, 15, 1, 1, skinTone);
-    box(11, 15, 1, 1, skinTone);
+    box(lead ? 0 : 11, 9, 1, 6, shirt);
+    box(lead ? 0 : 11, 15, 1, 1, skinTone);
+    if (reaching) {
+      box(lead ? 11 : -2, 9, 3, 1, shirt);
+      box(lead ? 14 : -3, 9, 1, 1, skinTone);
+    } else {
+      box(lead, 9, 1, 6, shirt);
+      box(lead, 15, 1, 1, skinTone);
+    }
     box(3, 1, 7, 7, skinTone);
     box(2, 0, 8, 2, '#362d42');
     box(4, 4, 1, 1, '#34273d');
     box(8, 4, 1, 1, '#34273d');
     box(5, 6, 3, 1, '#753e4c');
-    if (!qa.handed) {
-      box(qa.toX > qa.fromX ? 11 : 0, 12, 1, 3, '#3b3045');
-      box(qa.toX > qa.fromX ? 11 : 0, 11, 1, 1, '#d8c2a3');
+    // The mic: in the runner's hand, then flying over, then (drawn by face()) in the asker's.
+    const from = { x: ox + (lead ? 11 : 0) * s, y: oy + 11 * s };
+    const mic = (mx, my) => {
+      rect(mx, my + 2 * s, s, 3 * s, '#3b3045');
+      rect(mx - s / 2, my, 2 * s, 2 * s, '#e8e0d0');
+    };
+    if (e < PASS_MS) mic(from.x, from.y - s);
+    else if (e < HAND_MS) {
+      const p = (e - PASS_MS) / (HAND_MS - PASS_MS);
+      mic(from.x + (qa.micX - from.x) * p, from.y - s + (qa.micY - from.y) * p - Math.sin(Math.PI * p) * 16);
     }
-    if (t >= 1 && !qa.handed) {
+    if (e >= DONE_MS && !qa.handed) {
       qa.handed = true;
       qa.done();
     }
@@ -226,9 +249,11 @@ const stageArt = (() => {
         qa = {
           id: (row + 1) * 31 + i,
           fromX: side < 0 ? -20 : w + 20,
-          toX: center + side * (row === 2 ? 30 : 28),
+          toX: center + side * (row === 2 ? 42 : 36),
           start: performance.now(),
           handed: false,
+          micX: x + 8 * s,
+          micY: top + 4 * s,
           done: () => {
             const scale = canvas.clientWidth / w;
             done({ x: center * scale, y: (top - 3) * scale });
