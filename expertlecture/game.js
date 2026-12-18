@@ -203,7 +203,8 @@ async function transcribePiece(piece) {
 }
 function startPiece(piece) {
   piece.promise = transcribePiece(piece).then((text) => {
-    piece.text = text;
+    // Drop sound tags such as "(applause)" that the clapping sound effects can cause.
+    piece.text = String(text || '').replace(/[\[(][^\])]*[\])]/g, ' ').replace(/\s+/g, ' ').trim();
     audienceReacts(piece);
     return text;
   });
@@ -212,13 +213,18 @@ function startPiece(piece) {
 
 // The audience reacts to each piece as soon as it is transcribed: frowns, scattered applause,
 // half the room, or most of it with some people standing.
+// Every audience reaction also plays its applause (or nothing, for a frown).
+function cheer(level, ms) {
+  sfx.applause(level, ms);
+  stageArt.react(level, ms);
+}
 async function audienceReacts(piece) {
   const id = operation;
   if (state !== 'recording' || !piece.text) return;
   const earlier = chunks.slice(0, piece.index).map((p) => p.text || '').join(' ').trim();
   try {
     const { level } = await api('react', { prompt, earlier, latest: piece.text });
-    if (id === operation && state === 'recording' && level) stageArt.react(level, level > 0 ? 3500 : 2500);
+    if (id === operation && state === 'recording' && level) cheer(level, level > 0 ? 3500 : 2500);
   } catch {}
 }
 function sendPiece(end) {
@@ -267,7 +273,7 @@ function standingOvation() {
   byId('cheer').hidden = false;
   byId('cheer-reason').textContent = 'You’re cooking, keep it up!';
   stageArt.set('smile', true);
-  stageArt.react(4, 5000);
+  cheer(4, 5000);
   statusLine.textContent = 'Standing ovation! The audience wants 30 more seconds.';
 }
 
@@ -326,6 +332,7 @@ function receive(block) {
 
 // ---------- Start ----------
 byId('start').onclick = async () => {
+  sfx.unlock();
   if (state !== 'lobby') return;
   if (playDay === today && !TEST && lockedToday()) return showLock();
   const id = ++operation;
@@ -356,7 +363,9 @@ byId('start').onclick = async () => {
       const track = micTrack();
       track.onended = () => backToLobby('The microphone disconnected. Reconnect it and start again.');
       const mic = context.createMediaStreamSource(stream);
-      // Wait until the microphone delivers sound (any at all) before raising the curtain.
+      // Wait until the microphone delivers sound (any at all) before raising the curtain. Usually
+      // room noise is enough at once; if not, ask for a word.
+      const ask = setTimeout(() => (statusLine.textContent = 'Say “test” to open the curtain.'), 700);
       await new Promise((resolve, reject) => {
         const timeout = setTimeout(
           () => reject(new Error('No sound reached the microphone. Check your input and try again.')),
@@ -365,6 +374,7 @@ byId('start').onclick = async () => {
         capture.port.onmessage = (event) => {
           if (!track.muted && track.readyState === 'live' && event.data.some((s) => Math.abs(s) > 0.0015)) {
             clearTimeout(timeout);
+            clearTimeout(ask);
             resolve();
           }
         };
@@ -394,6 +404,7 @@ byId('start').onclick = async () => {
     capture.port.onmessage = null;
     statusLine.textContent = '';
     byId('stage').classList.add('open');
+    sfx.curtainOpen();
     await sleep(1000);
     if (id !== operation) return;
     const at = await stageArt.introduce();
@@ -401,7 +412,7 @@ byId('start').onclick = async () => {
     say(at, ['Welcome, everyone! Please put your hands together for today’s expert lecturer.']);
     await sleep(1800); // read the line, then the room applauds for a good few seconds
     if (id !== operation) return;
-    stageArt.react(3, 4600);
+    cheer(3, 4600);
     await sleep(4200);
     if (id !== operation) return;
     say(at, [`Today’s subject, from the world of ${prompt.field || 'everything'}:`, ['b', prompt.text],
@@ -409,11 +420,12 @@ byId('start').onclick = async () => {
     await sleep(3600);
     if (id !== operation) return;
     byId('bubble').hidden = true;
-    stageArt.react(3, 2600);
+    cheer(3, 2600);
     await stageArt.leave();
     if (id !== operation) return;
     byId('live').hidden = false;
     statusLine.textContent = 'You have the floor.';
+    sfx.go();
     resetEndEarly();
     byId('end-early').hidden = false;
     indicate('Recording', true);
@@ -488,6 +500,7 @@ async function questionTime(id) {
   indicate('Mic paused', false);
   stageArt.set('neutral');
   byId('stage').classList.remove('open');
+  sfx.curtainClose();
   byId('live').hidden = true;
   byId('cheer').hidden = true;
   byId('qa-card').hidden = false;
@@ -509,13 +522,16 @@ async function questionTime(id) {
   byId('clock').textContent = '0:' + ANSWER;
   byId('clock').classList.remove('low');
   byId('stage').classList.add('open');
+  sfx.curtainOpen();
   await sleep(1100); // let the curtain open fully before the runner walks in
   const at = await stageArt.ask(TEST ? Math.floor(Math.random() * 1000) : playDay + 17);
   if (id !== operation) return;
   say(at, [question]);
+  sfx.question();
   await sleep(2000); // a moment to read the question before the clock starts
   if (id !== operation) return;
   if (TEST_AUDIO && params.get('answer')) await playTestAudio(params.get('answer'));
+  sfx.go();
   phase = 'answer';
   cutAt = captured;
   stopAt = captured + ANSWER * rate;
@@ -533,6 +549,7 @@ function closeCurtain() {
   stageArt.endAsk();
   byId('bubble').hidden = true;
   byId('stage').classList.remove('open');
+  sfx.curtainClose();
   grade(operation);
 }
 
@@ -650,7 +667,8 @@ function showResult(entry, fresh = false) {
   stageArt.set(mood, level >= 65);
   // A fresh result gets a send-off: a standing ovation for the best, polite applause further down.
   const ovation = level >= 95 ? 4 : level >= 85 ? 3 : level >= 65 ? 2 : level >= 45 ? 1 : 0;
-  if (fresh && ovation) stageArt.react(ovation, 6000);
+  if (fresh) sfx.curtainOpen();
+  if (fresh && ovation) setTimeout(() => cheer(ovation, 6000), 300);
 
   if (isPct(entry)) {
     byId('score-num').replaceChildren(ordinal(entry.score));
