@@ -11,7 +11,9 @@ const OLD_STATS_DAY_OFFSET = 1000000;
 const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026 (Eastern) = lecture #1
 const PUZZLE_TZ = 'America/New_York';
 const ARCHIVE_DAYS = 7;
-const OPENING = 30, LENGTH = 60, ENCORE = 90; // seconds on stage
+// Seconds on stage. The audience decides on a standing ovation from the first VERDICT_AT seconds,
+// late enough to judge most of the lecture and early enough to have the verdict by 60.
+const VERDICT_AT = 48, LENGTH = 60, ENCORE = 90;
 const ANSWER = 15; // seconds to answer the audience question
 
 const params = new URLSearchParams(location.search);
@@ -243,7 +245,9 @@ async function api(route, body) {
   return data;
 }
 
-// ---------- Encore at 30 seconds ----------
+// ---------- Standing ovation at 60 seconds ----------
+// The verdict on the first 48 seconds is held until the minute is up; receive() then either gives
+// the ovation and 30 more seconds or ends the lecture.
 async function askEncore() {
   const id = operation;
   try {
@@ -253,22 +257,18 @@ async function askEncore() {
     const verdict = await api('encore', { prompt, transcript });
     if (id !== operation) return;
     encoreResult = verdict;
-    // Only in time if the clock hasn't run out. The clock never waits for the judges.
-    if (verdict.encore && state === 'recording' && captured < (LENGTH - 1) * rate) {
-      limit = ENCORE;
-      stopAt = ENCORE * rate;
-      byId('cheer').hidden = false;
-      byId('cheer-reason').textContent = 'You’re cooking, keep it up!';
-      stageArt.set('smile', true);
-      stageArt.react(4, 5000);
-      statusLine.textContent = 'Standing ovation! You earned 30 more seconds.';
-    } else if (state === 'recording') {
-      statusLine.textContent = 'Finish your thought before the curtain call.';
-    }
   } catch {
-    if (id === operation && state === 'recording')
-      statusLine.textContent = 'Finish your thought before the curtain call.';
+    if (id === operation) encoreResult = { encore: false, reason: '' };
   }
+}
+function standingOvation() {
+  limit = ENCORE;
+  stopAt = ENCORE * rate;
+  byId('cheer').hidden = false;
+  byId('cheer-reason').textContent = 'You’re cooking, keep it up!';
+  stageArt.set('smile', true);
+  stageArt.react(4, 5000);
+  statusLine.textContent = 'Standing ovation! The audience wants 30 more seconds.';
 }
 
 // End early takes two taps, so a stray tap doesn't end the lecture.
@@ -297,20 +297,29 @@ function receive(block) {
   byId('mic-level').value = Math.min(1, peak * 4);
   raw.set(block.subarray(0, length), captured);
   captured += length;
-  const left = Math.max(0, Math.ceil((stopAt - captured) / rate));
+  const end = phase === 'lecture' ? Math.min(stopAt, limit * rate) : stopAt;
+  const left = Math.max(0, Math.ceil((end - captured) / rate));
   byId('clock').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   byId('clock').classList.toggle('low', left <= 10);
 
   if (playDay === today && !TEST && before < 10 * rate && captured >= 10 * rate) lsSet(startedKey(today), true);
 
-  if (phase === 'lecture' && !encoreAsked && captured >= OPENING * rate) {
+  if (phase === 'lecture' && !encoreAsked && captured >= VERDICT_AT * rate) {
     encoreAsked = true;
-    openingCut = quietestCut(Math.max(cutAt + rate, (OPENING - 2) * rate), captured);
+    openingCut = quietestCut(Math.max(cutAt + rate, (VERDICT_AT - 2) * rate), captured);
     sendPiece(openingCut);
-    statusLine.textContent = 'The audience is listening. Keep speaking.';
     askEncore();
   } else if (captured - cutAt >= 8 * rate) {
     sendPiece(quietestCut(cutAt + 5 * rate, captured));
+  }
+  if (phase === 'lecture' && limit === LENGTH && captured >= LENGTH * rate) {
+    if (encoreResult?.encore) return standingOvation();
+    // Still deciding: keep the mic open up to 3 more seconds (the clock stays at 0:00).
+    if (encoreAsked && !encoreResult && captured < (LENGTH + 3) * rate) {
+      stopAt = (LENGTH + 3) * rate;
+      return;
+    }
+    return finish();
   }
   if (captured >= stopAt) finish();
 }
@@ -819,7 +828,7 @@ function shareText(entry) {
     `🎭 Expert Lecture #${entry.puzzleNum}${entry.archive ? ' (archive)' : ''}`,
     `${scoreLabel(entry)}${isPct(entry) ? ' lecture' : ''} · ${tiers[t].emoji} ${tiers[t].name}${entry.encore ? ' · 👏 standing ovation' : ''}`,
     ladder,
-    'directional.global/expertlecture',
+    'https://directional.global/expertlecture',
   ].join('\n');
 }
 function copyText(text) {

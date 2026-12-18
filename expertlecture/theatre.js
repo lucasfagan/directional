@@ -2,7 +2,8 @@
 const stageArt = (() => {
   const canvas = document.getElementById('audience');
   const ctx = canvas.getContext('2d');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // The theatre animates even with Reduce Motion on: the curtain, applause and mic runner are the
+  // game's feedback, and they're slow, small pixel steps.
   let currentMood = 'neutral',
     lit = false,
     celebrating = false;
@@ -15,7 +16,6 @@ const stageArt = (() => {
   let qa = null;
   const ROWS = { y: [67, 92, 125], s: [1, 1.45, 2], gap: [18, 26, 35] };
   // Q&A timeline (ms): walk over, the asker stands up, the mic is passed across, then the question.
-  // It plays even with reduced motion: it's slow, and it's how the player knows who's asking.
   const WALK_MS = 3200, STAND_MS = 3800, PASS_MS = 4500, HAND_MS = 5300, DONE_MS = 5700;
   const qaTime = () => performance.now() - qa.start;
   // The host: the same staff member walks out with the mic to introduce the lecture, then leaves.
@@ -47,7 +47,7 @@ const stageArt = (() => {
     let mood = asking ? 'smile' : expression;
     if (clapping && (mood === 'neutral' || mood === 'angry')) mood = 'smile';
     if (level < 0 && r < 0.35) mood = 'angry';
-    const bob = (celebrating || standing) && !motion.matches ? Math.floor(((frame + id) % 4) / 2) * 2 : 0;
+    const bob = celebrating || standing ? Math.floor(((frame + id) % 4) / 2) * 2 : 0;
     y -= bob + (standing ? 5 * s : 0);
     const box = (a, b, w, h, c) => rect(x + a * s, y + b * s, w * s, h * s, c);
     const complexion = skin[id % skin.length],
@@ -109,7 +109,7 @@ const stageArt = (() => {
       // Standing up, reaching out for the mic.
       box(8, 8, 2, 2, complexion);
     } else if (clapping && !celebrating) {
-      const shut = motion.matches || (frame + id) % 2 === 0;
+      const shut = (frame + id) % 2 === 0;
       box(shut ? 4 : 2, 9, 2, 2, complexion);
       box(shut ? 6 : 8, 9, 2, 2, complexion);
     } else if (celebrating) {
@@ -119,15 +119,40 @@ const stageArt = (() => {
       box(11, 4, 2, 1, complexion);
     }
   }
+  // The scene is 192 pixels tall. A phone's stage is tall and narrow, so rather than blow the scene
+  // up, keep at least MIN_W pixels across and fill the extra height above with balcony rows: the
+  // view zooms out and shows more of the audience, like a computer screen does.
+  const MIN_W = 230;
+  let yOff = 0; // how far the 192-pixel scene sits below the canvas top
+  function seats(y, s, gap, shift, idBase, frame, level, w) {
+    rect(0, y - 5, w, 5, '#825257');
+    rect(0, y, w, 42, '#32253d');
+    for (let i = -1; i < w / gap + 1; i++) {
+      const x = i * gap + shift;
+      rect(x + 1, y + 6, gap - 4, 3, '#a36067');
+      rect(x, y + 9, gap - 2, 18, '#683249');
+      face(x + 1, y - 2 + (i % 2), s, idBase + i, frame, level);
+    }
+  }
   function draw() {
-    const h = 192,
-      w = Math.max(1, Math.round((h * canvas.clientWidth) / (canvas.clientHeight || h)));
+    const cw = canvas.clientWidth || 384,
+      ch = canvas.clientHeight || 192;
+    let w = Math.max(1, Math.round((192 * cw) / ch)),
+      h = 192;
+    if (w < MIN_W) {
+      w = MIN_W;
+      h = Math.round((MIN_W * ch) / cw);
+    }
     if (canvas.width !== w) canvas.width = w;
-    const frame = motion.matches ? 0 : Math.floor(performance.now() / 240);
+    if (canvas.height !== h) canvas.height = h;
+    const extra = h - 192,
+      balcony = Math.floor(extra / 25);
+    yOff = extra;
+    const frame = Math.floor(performance.now() / 240);
     const level = crowdLevel();
     rect(0, 0, w, h, lit ? '#59334a' : '#31283f');
     for (let i = 0; i < w / 31; i++) {
-      rect(i * 31, 12, 4, 60, lit ? '#95546a' : '#4a384d');
+      rect(i * 31, 12, 4, 60 + extra - 25 * balcony, lit ? '#95546a' : '#4a384d');
       rect(i * 31 + 1, 15, 2, 35, lit ? '#ffca76' : '#a06d64');
     }
     // Warm house lights and stepped brass cornices frame the audience.
@@ -137,19 +162,11 @@ const stageArt = (() => {
       rect(x + 1, 20, 6, 4, lit ? '#ffe19c' : '#d7a272');
       rect(x + 3, 26, 2, 6, '#9c6551');
     }
-    for (let row = 0; row < 3; row++) {
-      const y = [67, 92, 125][row],
-        s = [1, 1.45, 2][row],
-        gap = [18, 26, 35][row];
-      rect(0, y - 5, w, 5, '#825257');
-      rect(0, y, w, 42, '#32253d');
-      for (let i = -1; i < w / gap + 1; i++) {
-        const x = i * gap + (row % 2) * 11;
-        rect(x + 1, y + 6, gap - 4, 3, '#a36067');
-        rect(x, y + 9, gap - 2, 18, '#683249');
-        face(x + 1, y - 2 + (i % 2), s, (row + 1) * 31 + i, frame, level);
-      }
-    }
+    ctx.save();
+    ctx.translate(0, extra);
+    for (let k = balcony; k >= 1; k--) seats(67 - 25 * k, 1, 18, (k % 2) * 9, (10 + k) * 31, frame, level, w);
+    for (let row = 0; row < 3; row++)
+      seats(ROWS.y[row], ROWS.s[row], ROWS.gap[row], (row % 2) * 11, (row + 1) * 31, frame, level, w);
     if (qa) runner();
     if (host) hostDraw();
     rect(0, 157, w, 35, '#985b48');
@@ -165,6 +182,7 @@ const stageArt = (() => {
     rect(center + 15, 159, 2, 15, '#241d30');
     rect(center + 12, 155, 5, 6, '#3b3045');
     rect(center + 12, 154, 4, 2, '#d8c2a3');
+    ctx.restore();
   }
   // A staff member: full height, dark shirt and a lanyard. `arm` is the hand nearer `lead`:
   // "down", "reach" (passing the mic) or "mic" (held up to speak). Returns the mic hand's position.
@@ -261,11 +279,10 @@ const stageArt = (() => {
   function refresh() {
     clearInterval(timer);
     draw();
-    if (!motion.matches && !document.hidden) timer = setInterval(draw, 240);
+    if (!document.hidden) timer = setInterval(draw, 240);
   }
   new ResizeObserver(draw).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
-  motion.addEventListener('change', refresh);
   refresh();
   return {
     set(look, bright = false, cheer = false) {
@@ -301,7 +318,7 @@ const stageArt = (() => {
           micY: top + 4 * s,
           done: () => {
             const scale = canvas.clientWidth / w;
-            done({ x: center * scale, y: (top - 3) * scale });
+            done({ x: center * scale, y: (top - 3 + yOff) * scale });
           },
         };
         animate();
@@ -327,7 +344,7 @@ const stageArt = (() => {
           leaving: false,
           onArrive: () => {
             const scale = canvas.clientWidth / w;
-            done({ x: toX * scale, y: (157 - 52 - 3) * scale });
+            done({ x: toX * scale, y: (157 - 52 - 3 + yOff) * scale });
           },
         };
         animate();
