@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#160f22"><title>Expert Lecture</title>
+<meta name="description" content="A surprise subject and one minute at the mic to explain how it works. Are you an elementary schooler or an expert?">
+<meta property="og:title" content="Expert Lecture">
+<meta property="og:description" content="A surprise subject and one minute at the mic to explain how it works. Are you an elementary schooler or an expert?">
+<meta property="og:url" content="https://directional.global/expertlecture">
+<link rel="stylesheet" href="theatre.css">
+</head><body>
+<main id="theatre">
+<header><a href="./">Expert Lecture</a><span>Daily theatre</span><time id="puzzle-label"></time></header>
+<section id="stage" aria-label="Lecture theatre">
+<canvas id="audience" width="384" height="192" aria-hidden="true"></canvas>
+<div class="curtain left"></div><div class="curtain right"></div>
+<div class="marquee" aria-hidden="true"></div>
+<div id="lobby" class="bill">
+<h1>Expert<br>Lecture</h1>
+<p>A surprise subject. One minute to explain how it works.</p>
+<button id="start">Start lecture ▸</button>
+<p class="fine">Allow your microphone to reveal today’s subject.</p></div>
+<div id="live" hidden><div id="hud"><div class="mic"><span id="rec">● Recording</span><meter id="mic-level" min="0" max="1" value="0" aria-label="Microphone input level"></meter></div><span id="clock" role="timer">1:00</span></div>
+<div class="topic"><small>Explain how it works</small><h2 id="topic"></h2></div>
+<div id="cheer" hidden>+30 seconds!<small id="cheer-reason"></small></div></div>
+</section>
+<footer><p id="status" role="status">Explain it well in your first 30 seconds to earn 30 extra seconds.</p>
+<button id="end-early" hidden>End early</button>
+<button id="retry" hidden>Retry grading</button>
+</footer>
+<section id="results" hidden>
+<button id="back-today" hidden>◂ Today’s lecture</button>
+<div id="score-card">
+  <div id="score-num"></div>
+  <div id="tier-name"></div>
+  <div id="community"></div>
+</div>
+<ol id="ladder" aria-label="Knowledge level"></ol>
+<div id="missed" class="panel"><h3>What you missed</h3><ol id="missed-list"></ol></div>
+<div id="lecture" class="panel"><h3>Your lecture</h3>
+<p class="legend"><span class="hl good">earned points</span> <span class="hl partial">partly right</span> <span class="hl wrong">wrong</span> · tap one for the judge’s note</p>
+<p id="transcript"></p>
+<p id="note" hidden><b id="note-points"></b> <span id="note-text"></span></p>
+<ul id="unplaced"></ul></div>
+<div class="actions"><button id="share" hidden>Share ⇪</button><button id="copy">Copy result</button><button id="again" hidden>Play again</button></div>
+<details><summary>How scoring works</summary>
+<p>An AI judge scores what you got right, takes points off for anything false, and places you on the ladder. Filler and stumbles don’t count. Explain it well in the first 30 seconds to earn 30 extra seconds. You can end early, but unused time doesn’t earn anything.</p>
+<ul id="tier-guide"></ul></details>
+<details id="card-box"><summary>What the judges were listening for</summary>
+<p id="card-basics"></p>
+<ul id="card-wisdom"></ul></details>
+</section>
+<section id="archive" aria-label="Past lectures">
+<h2>Archive</h2>
+<p class="fine">Today’s lecture is once a day. Past lectures can be played any time.</p>
+<ul id="archive-list"></ul>
+</section>
+</main>
+<div id="toast" hidden></div>
+<script src="prompts.js"></script>
+<script src="theatre.js"></script>
+<script src="game.js"></script>
+</body></html>

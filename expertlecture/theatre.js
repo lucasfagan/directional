@@ -1,0 +1,210 @@
+// Mirrors the player's view over a lectern and into three stepped banks of seats.
+const stageArt = (() => {
+  const canvas = document.getElementById('audience');
+  const ctx = canvas.getContext('2d');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let currentMood = 'neutral',
+    lit = false,
+    celebrating = false;
+  // Crowd reaction: -1 some frown, 1 scattered applause, 2 half the room, 3 most clap and some stand,
+  // 4 everyone on their feet. A burst lasts a few seconds, then the crowd settles back to `base`.
+  let base = 0,
+    burst = 0,
+    burstUntil = 0;
+  const crowdLevel = () => (performance.now() < burstUntil ? burst : base);
+  const CLAP = [0, 0.25, 0.6, 0.9, 1];
+  const seat = (id) => {
+    const x = Math.sin(id * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const skin = ['#c98973', '#f2be91', '#986953', '#e6ab93', '#ad7864'];
+  const hair = ['#442a38', '#5b3641', '#b97654', '#e3be8d', '#362d42'];
+  const shirts = ['#427b83', '#915673', '#b67a49', '#705a91', '#63845e', '#ad555d'];
+  function rect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  }
+  const hearts = ['101', '111', '111', '010'],
+    stars = ['010', '111', '010', '101'];
+  function face(x, y, s, id, frame, level) {
+    const expression = currentMood;
+    const r = seat(id);
+    const standing = level >= 4 || (level === 3 && r < 0.35);
+    const clapping = level > 0 && r < CLAP[level];
+    let mood = expression;
+    if (clapping && (mood === 'neutral' || mood === 'angry')) mood = 'smile';
+    if (level < 0 && r < 0.35) mood = 'angry';
+    const bob = (celebrating || standing) && !motion.matches ? Math.floor(((frame + id) % 4) / 2) * 2 : 0;
+    y -= bob + (standing ? 5 * s : 0);
+    const box = (a, b, w, h, c) => rect(x + a * s, y + b * s, w * s, h * s, c);
+    const complexion = skin[id % skin.length],
+      jacket = shirts[(id * 7) % shirts.length];
+    box(0, 8, 12, standing ? 10 : 5, jacket);
+    box(3, 1, 7, 7, complexion);
+    box(2, 2, 1, 4, complexion);
+    const strands = hair[(id * 3) % 5];
+    box(2, 0, 8, 2, strands);
+    box(2, 1, 2, 3, strands);
+    box(5, 8, 3, 1, complexion);
+    if (id % 4 === 0) {
+      box(1, 2, 2, 6, strands);
+      box(9, 1, 2, 7, strands);
+    }
+    if (id % 4 === 1) {
+      box(4, -1, 4, 2, strands);
+      box(7, 1, 2, 2, strands);
+    }
+    if (id % 4 === 2) {
+      box(2, -1, 3, 2, strands);
+      box(8, -1, 2, 2, strands);
+    }
+    box(2, 10, 1, 3, '#50394c');
+    box(9, 10, 1, 3, '#50394c');
+    if (mood === 'hearts' || mood === 'stars') {
+      const sprite = mood === 'hearts' ? hearts : stars;
+      for (const eye of [4, 8])
+        sprite.forEach((line, b) =>
+          [...line].forEach((v, a) => {
+            if (v === '1') box(eye + a - 1, b + 3, 1, 1, mood === 'hearts' ? '#ff5493' : '#ffe376');
+          }),
+        );
+    } else {
+      if (id % 6 === 0) {
+        box(3, 3, 3, 2, '#a5b9af');
+        box(7, 3, 3, 2, '#a5b9af');
+        box(6, 3, 1, 1, '#493749');
+      }
+      const blink = (frame + id * 5) % 49 === 0;
+      for (const eye of [4, 8]) box(eye, 4, blink ? 2 : 1, 1, '#34273d');
+      if (mood === 'angry') {
+        box(3, 2, 1, 1, '#492e3e');
+        box(4, 3, 1, 1, '#492e3e');
+        box(8, 3, 1, 1, '#492e3e');
+      }
+    }
+    box(5, 7, 3, 1, '#753e4c');
+    if (mood === 'angry') box(6, 6, 1, 1, '#753e4c');
+    if (['smile', 'hearts', 'stars'].includes(mood)) {
+      box(4, 6, 1, 1, '#753e4c');
+      box(8, 6, 1, 1, '#753e4c');
+    }
+    if (clapping && !celebrating) {
+      const shut = motion.matches || (frame + id) % 2 === 0;
+      box(shut ? 4 : 2, 9, 2, 2, complexion);
+      box(shut ? 6 : 8, 9, 2, 2, complexion);
+    } else if (celebrating) {
+      box(-1, 6, 2, 3, jacket);
+      box(-1, 5, 2, 1, complexion);
+      box(11, 5, 2, 3, jacket);
+      box(11, 4, 2, 1, complexion);
+    }
+  }
+  function draw() {
+    const h = 192,
+      w = Math.max(1, Math.round((h * canvas.clientWidth) / (canvas.clientHeight || h)));
+    if (canvas.width !== w) canvas.width = w;
+    const frame = motion.matches ? 0 : Math.floor(performance.now() / 240);
+    const level = crowdLevel();
+    rect(0, 0, w, h, lit ? '#59334a' : '#31283f');
+    for (let i = 0; i < w / 31; i++) {
+      rect(i * 31, 12, 4, 60, lit ? '#95546a' : '#4a384d');
+      rect(i * 31 + 1, 15, 2, 35, lit ? '#ffca76' : '#a06d64');
+    }
+    // Warm house lights and stepped brass cornices frame the audience.
+    for (let i = 0; i < w / 72; i++) {
+      const x = i * 72 + 14;
+      rect(x, 24, 8, 2, '#9c6551');
+      rect(x + 1, 20, 6, 4, lit ? '#ffe19c' : '#d7a272');
+      rect(x + 3, 26, 2, 6, '#9c6551');
+    }
+    for (let row = 0; row < 3; row++) {
+      const y = [67, 92, 125][row],
+        s = [1, 1.45, 2][row],
+        gap = [18, 26, 35][row];
+      rect(0, y - 5, w, 5, '#825257');
+      rect(0, y, w, 42, '#32253d');
+      for (let i = -1; i < w / gap + 1; i++) {
+        const x = i * gap + (row % 2) * 11;
+        rect(x + 1, y + 6, gap - 4, 3, '#a36067');
+        rect(x, y + 9, gap - 2, 18, '#683249');
+        face(x + 1, y - 2 + (i % 2), s, (row + 1) * 31 + i, frame, level);
+      }
+    }
+    rect(0, 157, w, 35, '#985b48');
+    rect(0, 159, w, 3, '#e2a468');
+    for (let i = 0; i < w / 48; i++) {
+      rect(i * 48, 163, 2, 29, '#684050');
+      rect(i * 48 + 5, 177, 28, 1, '#bd7954');
+    }
+    const center = w / 2;
+    rect(center - 55, 179, 110, 13, '#482e41');
+    rect(center - 60, 175, 120, 6, '#d19863');
+    rect(center - 56, 173, 112, 2, '#f5cd89');
+    rect(center + 15, 159, 2, 15, '#241d30');
+    rect(center + 12, 155, 5, 6, '#3b3045');
+    rect(center + 12, 154, 4, 2, '#d8c2a3');
+  }
+  let timer;
+  function refresh() {
+    clearInterval(timer);
+    draw();
+    if (!motion.matches && !document.hidden) timer = setInterval(draw, 240);
+  }
+  new ResizeObserver(draw).observe(canvas);
+  document.addEventListener('visibilitychange', refresh);
+  motion.addEventListener('change', refresh);
+  refresh();
+  return {
+    set(look, bright = false, cheer = false) {
+      currentMood = look;
+      lit = bright;
+      celebrating = cheer;
+      base = burst = burstUntil = 0;
+      draw();
+    },
+    // A reaction that lasts `ms`, then the crowd settles.
+    react(level, ms = 3500) {
+      burst = level;
+      burstUntil = performance.now() + ms;
+      draw();
+      setTimeout(draw, ms + 20);
+    },
+  };
+})();
+
+// Hand-lettered five-pixel capitals keep the marquee sharp at arcade scale.
+(() => {
+  const glyphs = {
+    E: [31, 16, 16, 30, 16, 16, 31],
+    X: [17, 17, 10, 4, 10, 17, 17],
+    P: [30, 17, 17, 30, 16, 16, 16],
+    R: [30, 17, 17, 30, 20, 18, 17],
+    T: [31, 4, 4, 4, 4, 4, 4],
+    L: [16, 16, 16, 16, 16, 16, 31],
+    C: [15, 16, 16, 16, 16, 16, 15],
+    U: [17, 17, 17, 17, 17, 17, 14],
+  };
+  const title = document.querySelector('h1'),
+    art = document.createElement('canvas');
+  art.width = 43;
+  art.height = 18;
+  art.setAttribute('aria-hidden', 'true');
+  const c = art.getContext('2d');
+  ['EXPERT', 'LECTURE'].forEach((word, line) => {
+    for (const [offset, color] of [
+      [1, '#9f5060'],
+      [0, '#ffd47a'],
+    ]) {
+      c.fillStyle = color;
+      [...word].forEach((letter, i) =>
+        glyphs[letter].forEach((bits, y) => {
+          for (let x = 0; x < 5; x++)
+            if (bits & (16 >> x))
+              c.fillRect((7 - word.length) * 3 + i * 6 + x + offset, line * 9 + y + offset, 1, 1);
+        }),
+      );
+    }
+  });
+  title.setAttribute('aria-label', 'Expert Lecture');
+  title.replaceChildren(art);
+})();
