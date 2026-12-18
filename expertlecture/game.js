@@ -390,8 +390,10 @@ byId('start').onclick = async () => {
     const at = await stageArt.introduce();
     if (id !== operation) return;
     say(at, ['Welcome, everyone! Please put your hands together for today’s expert lecturer.']);
-    stageArt.react(2, 2800);
-    await sleep(3000);
+    await sleep(1800); // read the line, then the room applauds for a good few seconds
+    if (id !== operation) return;
+    stageArt.react(3, 4600);
+    await sleep(4200);
     if (id !== operation) return;
     say(at, [`Today’s subject, from the world of ${prompt.field || 'everything'}:`, ['b', prompt.text],
       'One minute, no notes. Take it away!']);
