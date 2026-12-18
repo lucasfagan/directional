@@ -5,3 +5,6 @@ Directional v3.2.html
 
 # Local QA audio for Expert Lecture (?test&audio=_samples/…)
 expertlecture/_samples/
+
+# Supabase CLI cache
+supabase/.temp/
