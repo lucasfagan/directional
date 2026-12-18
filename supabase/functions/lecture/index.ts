@@ -126,6 +126,8 @@ const GRADE_RUBRIC = `You grade a short impromptu spoken lecture. The speaker wa
 
 The score is a percentile: where this talk would rank among talks by ordinary adults (random people on the street, any age or background) shown the same subject with no warning and given the same time. Most people know little about most subjects, ramble and repeat themselves, so be generous and realistic. What counts is how much correct, useful explanation fit into the time, not how close it came to a textbook or to the card. Even a 99th-percentile talk leaves plenty out.
 
+Judge the substance only. Stories, opinions, off-topic remarks and filler earn nothing, so a long rambling talk scores the same as a short one with the same correct content: time spent rambling is time not spent explaining. Two talks that cover clearly different amounts of correct explanation must get clearly different scores.
+
 Judge the way a kind, knowledgeable listener would. Ignore filler, stumbles, grammar and transcription errors. Give credit for anything correct, even if loosely worded. The card is a guide to what matters, not a checklist: credit correct ideas that are not on it. Explaining beats listing: naming a term without saying what it means earns little.
 
 Mistakes: a clearly false claim costs a few points, usually 1 to 5; up to 10 only for a confident misconception at the heart of the subject. A simplification, loose wording or an unclear statement is not wrong: mark it partial or skip it. Statements that add nothing (vague, off-topic, repeated) cost nothing: skip them. When unsure, give the benefit of the doubt.
@@ -138,22 +140,31 @@ Report, in this order:
   points: how many percentile points it added; negative only for "wrong". The points of all highlights add up to the score.
   note: at most 16 words to the speaker as "you" that teaches something: what was missing, imprecise or wrong, or what made it strong. Don't just restate or praise the quote. E.g. "Right, but you didn't say why the far side bulges too." or "Close: it's the tilt, not the distance, that changes."
 - missed: exactly 3 things the speaker did not say that would have raised the score most, biggest first. If they stated a central misconception, the first one is the correct version. point is one plain sentence of at most 25 words that states the idea itself, so a reader learns it. gain is about how many percentile points saying it well would have added.
-- score: the percentile, 1 to 99. Use the whole range: a strong talk belongs in the 90s even though it misses things. Anchors:
-   1-9   Nothing relevant, or mostly wrong.
-  10-29  A word or a loose association; little correct substance.
-  30-49  A vague, partly right idea of what it is.
-  50     What a typical adult manages: the basic idea of what it is, loosely put, in one or two points.
-  60-79  The basic idea plus a few correct specifics or a bit of how it works.
-  80-94  A clear explanation of how and why it works, with several correct specifics. Most people could not give this talk.
-  95-99  Specialist level: the key mechanisms, precise details and the insight an expert would lead with.
+- substance: before scoring, list the distinct correct ideas the talk conveyed (merge repeats; leave out filler, stories and opinions), each in at most 8 words. Then note in at most 12 words whether it explained how or why it works, or only named things.
+- band: the first band, from the top, that the substance fully earns. Use the whole range: a strong talk belongs in "strong" even though it misses things.
+  specialist (95-99)  The key mechanisms, precise details and the insight an expert would lead with.
+  strong (85-94)      A clear explanation of how and why it works, with many correct specifics and at least one insight beyond the obvious. Most people could not give this talk.
+  mechanism (71-84)   Explains how it works: the core mechanism in plain words, plus several correct specifics.
+  specifics (56-70)   The basic idea plus several correct specifics (causes, consequences, examples), but the how or why is thin or only named.
+  basic (45-55)       What a typical adult manages: the basic idea of what it is, in one to three correct points, with little or no how or why.
+  vague (30-44)       One vague, partly right idea of what it is.
+  association (10-29) A word or a loose association; little correct substance.
+  nothing (1-9)       Nothing relevant, or mostly wrong.
+- score: the percentile within that band's range: higher in the band for more correct substance, clearer explanation and fewer mistakes.
 Never give medical or other personal advice.`;
 
+const BANDS: Record<string, [number, number]> = {
+  specialist: [95, 99], strong: [85, 94], mechanism: [71, 84], specifics: [56, 70],
+  basic: [45, 55], vague: [30, 44], association: [10, 29], nothing: [1, 9],
+};
 const GRADE_SCHEMA = obj({
   highlights: {
     type: "array",
     items: obj({ quote: S, verdict: { type: "string", enum: ["good", "partial", "wrong"] }, points: { type: "integer" }, note: S }),
   },
   missed: { type: "array", items: obj({ point: S, gain: { type: "integer" } }) },
+  substance: obj({ ideas: { type: "array", items: S }, explained: S }),
+  band: { type: "string", enum: ["specialist", "strong", "mechanism", "specifics", "basic", "vague", "association", "nothing"] },
   score: { type: "integer" },
 });
 
@@ -249,7 +260,8 @@ async function grade(body: any) {
   }
   const g = await chat(GRADE_RUBRIC, { prompt, seconds, transcript, qa }, "lecture_grade", GRADE_SCHEMA);
   g.scale = "pct"; // score is a percentile among everyday adults (before Dec 18, 2026: 0-100 knowledge level)
-  g.score = Math.max(1, Math.min(99, Math.round(Number(g.score) || 1)));
+  const [lo, hi] = BANDS[g.band] ?? [1, 99];
+  g.score = Math.max(lo, Math.min(hi, Math.round(Number(g.score) || lo)));
   g.highlights = (g.highlights ?? []).slice(0, 10);
   g.missed = (g.missed ?? []).slice(0, 3).map((m: any) => ({
     point: m.point,

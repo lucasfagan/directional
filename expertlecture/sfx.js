@@ -44,40 +44,77 @@ const sfx = (() => {
   const question = () => tune([67, 71], 0.09, { slide: 2, vol: 0.06 }); // Q&A
 
   // ---------- Applause ----------
+  // Each clap is a short burst of noise through a resonant filter, like air squeezed out of cupped
+  // hands: every person has their own pitch and hollowness, their own pace and a spot in the
+  // stereo field. The crowd then plays through a short hall echo.
   // [clappers, loudness, claps per second] for scattered applause, half the room, most of it,
   // and everyone on their feet.
-  const CROWD = { 1: [4, 0.35, 4.2], 2: [11, 0.5, 4.8], 3: [24, 0.7, 5.4], 4: [50, 1, 6.2] };
+  const CROWD = { 1: [4, 0.45, 3.6], 2: [12, 0.6, 4.2], 3: [26, 0.78, 4.8], 4: [55, 1, 5.6] };
+  let hall = null;
+  function room() {
+    if (hall) return hall;
+    const sr = ctx.sampleRate, n = Math.floor(sr * 1.4);
+    const ir = ctx.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      let low = 0;
+      for (let i = 0; i < n; i++) {
+        low += 0.35 * ((Math.random() * 2 - 1) - low); // darker tail, like a carpeted theatre
+        d[i] = low * Math.exp(-i / (sr * 0.32));
+      }
+    }
+    hall = ctx.createConvolver();
+    hall.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.5;
+    hall.connect(wet).connect(out);
+    return hall;
+  }
   function applause(level, ms) {
     const crowd = CROWD[level];
     if (!ready() || !crowd || !(ms > 0)) return;
     const [people, loud, rate] = crowd;
-    const sr = ctx.sampleRate, secs = ms / 1000 + 0.6, n = Math.floor(secs * sr);
-    const buf = ctx.createBuffer(1, n, sr), data = buf.getChannelData(0);
+    const sr = ctx.sampleRate, secs = ms / 1000 + 0.4, n = Math.floor(secs * sr);
+    const buf = ctx.createBuffer(2, n, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
+    const clapLen = Math.floor(sr * 0.045);
     for (let p = 0; p < people; p++) {
-      // Each person has their own pace, tone and loudness; they join in and drop out at different times.
-      const period = 1 / (rate * (0.8 + Math.random() * 0.4));
-      const start = Math.random() * 0.35, stop = secs - 0.6 - Math.random() * Math.min(1.2, secs * 0.3);
-      const tone = Math.random(), vol = 0.5 + Math.random() * 0.5;
-      const decay = Math.exp(-1 / (sr * (0.006 + Math.random() * 0.01)));
-      for (let t = start; t < stop; t += period * (0.85 + Math.random() * 0.3)) {
-        let i = Math.floor(t * sr), env = vol * (0.6 + Math.random() * 0.4), last = 0;
-        const end = Math.min(n, i + Math.floor(sr * 0.06));
-        for (; i < end; i++, env *= decay) {
-          const white = Math.random() * 2 - 1;
-          data[i] += env * (white * (1 - tone) + (white - last) * tone * 0.7); // dull to sharp claps
-          last = white;
+      const pitch = 900 + Math.random() * 1500;        // cupped hands sound lower, flat hands higher
+      const q = 1.6 + Math.random() * 3.5;              // how hollow the clap rings
+      const decay = sr * (0.004 + Math.random() * 0.006);
+      const pace = 1 / (rate * (0.8 + Math.random() * 0.45));
+      const pan = Math.random() * 2 - 1, gl = Math.sqrt((1 - pan) / 2), gr = Math.sqrt((1 + pan) / 2);
+      const vol = 0.5 + Math.random() * 0.5;
+      const start = Math.random() * 0.4, stop = secs - 0.4 - Math.random() * Math.min(1.4, secs * 0.3);
+      for (let t = start; t < stop; t += pace * (0.9 + Math.random() * 0.2)) {
+        // Biquad band-pass (RBJ), retuned slightly for every clap.
+        const w = (2 * Math.PI * pitch * (0.93 + Math.random() * 0.14)) / sr;
+        const alpha = Math.sin(w) / (2 * q), a0 = 1 + alpha;
+        const b0 = alpha / a0, b2 = -alpha / a0, a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - alpha) / a0;
+        const fade = Math.min(1, (stop - t) / 0.8);    // claps soften as each person stops
+        const amp = vol * fade * (0.7 + Math.random() * 0.3);
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        const i0 = Math.floor(t * sr), end = Math.min(n, i0 + clapLen);
+        for (let i = i0; i < end; i++) {
+          const k = i - i0;
+          const env = (k < 12 ? k / 12 : 1) * Math.exp(-k / decay);
+          const x = (Math.random() * 2 - 1) * env;
+          const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+          x2 = x1; x1 = x; y2 = y1; y1 = y;
+          const v = amp * (y * 2.2 + x * 0.25);         // mostly the ring, a little raw snap
+          L[i] += v * gl;
+          R[i] += v * gr;
         }
       }
     }
-    const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
-    const scale = (loud * 0.55) / peak;
-    for (let i = 0; i < n; i++) data[i] *= scale;
-    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter();
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+    const scale = (loud * 0.6) / (peak || 1);
+    for (let i = 0; i < n; i++) (L[i] *= scale), (R[i] *= scale);
+    const src = ctx.createBufferSource(), dry = ctx.createGain();
     src.buffer = buf;
-    band.type = 'bandpass';
-    band.frequency.value = 1700;
-    band.Q.value = 0.5;
-    src.connect(band).connect(out);
+    dry.gain.value = 0.85;
+    src.connect(dry).connect(out);
+    src.connect(room());
     src.start(ctx.currentTime + 0.02);
     if (level === 4) whistles(secs);
   }
