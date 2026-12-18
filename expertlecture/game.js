@@ -730,10 +730,17 @@ async function communityStats(entry) {
     }
     const res = await fetch(`${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex}&select=grade`, { headers: auth });
     const scores = (await res.json()).map((r) => parseInt(r.grade, 10)).filter((n) => !isNaN(n));
-    if (lastEntry !== entry || scores.length < 2) return;
-    // Your own row is in the pool; "beat" counts everyone strictly below you, excluding you.
-    const beat = scores.filter((s) => s < entry.score).length;
-    const pct = Math.round((beat / (scores.length - 1)) * 100);
+    if (lastEntry !== entry) return;
+    // Take your own row out of the pool (once, and only if it's there), then compare with the rest.
+    // Matching a score counts as beating it, so the top score, ties included, is always 100%;
+    // anyone not at the top is capped at 99% so rounding can't make them look first.
+    const others = [...scores];
+    const own = others.indexOf(entry.score);
+    if (own >= 0) others.splice(own, 1);
+    if (!others.length) return;
+    const top = others.every((s) => s <= entry.score);
+    const beaten = others.filter((s) => s <= entry.score).length;
+    const pct = top ? 100 : Math.min(99, Math.round((beaten / others.length) * 100));
     byId('community').textContent =
       `${scores.length} lecturers today · you beat ${pct}% of them` + (entry.encore ? ' · 👏 standing ovation' : '');
     entry.beat = pct;
