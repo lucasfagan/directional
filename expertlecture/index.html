@@ -16,12 +16,16 @@
 <div class="marquee" aria-hidden="true"></div>
 <div id="lobby" class="bill">
 <h1>Expert<br>Lecture</h1>
-<p>A surprise subject. One minute to explain how it works.</p>
+<p>Give a one-minute lecture on a surprise topic.</p>
 <button id="start">Start lecture ▸</button>
 <p class="fine">Allow your microphone to reveal today’s subject.</p></div>
+<div id="qa-card" class="bill" hidden><h1>Q&amp;A</h1>
+<p>Someone in the audience has a question.</p>
+<p class="qa-time">You’ll have 15 seconds to answer.</p></div>
 <div id="live" hidden><div id="hud"><div class="mic"><span id="rec">● Recording</span><meter id="mic-level" min="0" max="1" value="0" aria-label="Microphone input level"></meter></div><span id="clock" role="timer">1:00</span></div>
 <div class="topic"><small>Explain how it works</small><h2 id="topic"></h2></div>
 <div id="cheer" hidden>+30 seconds!<small id="cheer-reason"></small></div></div>
+<div id="bubble" hidden><span id="bubble-text"></span></div>
 </section>
 <footer><p id="status" role="status">Explain it well in your first 30 seconds to earn 30 extra seconds.</p>
 <button id="end-early" hidden>End early</button>
@@ -38,12 +42,12 @@
 <div id="missed" class="panel"><h3>What you missed</h3><ol id="missed-list"></ol></div>
 <div id="lecture" class="panel"><h3>Your lecture</h3>
 <p class="legend"><span class="hl good">earned points</span> <span class="hl partial">partly right</span> <span class="hl wrong">wrong</span> · tap one for the judge’s note</p>
-<p id="transcript"></p>
+<div id="transcript"></div>
 <p id="note" hidden><b id="note-points"></b> <span id="note-text"></span></p>
 <ul id="unplaced"></ul></div>
 <div class="actions"><button id="share" hidden>Share ⇪</button><button id="copy">Copy result</button><button id="again" hidden>Play again</button></div>
 <details><summary>How scoring works</summary>
-<p>An AI judge scores what you got right, takes points off for anything false, and places you on the ladder. Filler and stumbles don’t count. Explain it well in the first 30 seconds to earn 30 extra seconds. You can end early, but unused time doesn’t earn anything.</p>
+<p>An AI judge scores what you got right, takes points off for anything false, and places you on the ladder. Filler and stumbles don’t count. Explain it well in the first 30 seconds to earn 30 extra seconds. Afterwards someone in the audience asks one question, and your 15-second answer counts too. You can end early, but unused time doesn’t earn anything.</p>
 <ul id="tier-guide"></ul></details>
 <details id="card-box"><summary>What the judges were listening for</summary>
 <p id="card-basics"></p>

@@ -5,10 +5,11 @@ const SUPABASE_URL = 'https://qnlzjddurxpfszhitreb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_s0MLm4hC1PUsCwAK4HszUg_lLCQWmau';
 const REFEREE = SUPABASE_URL + '/functions/v1/lecture/';
 const STATS_DAY_OFFSET = 1000000; // shared `scores` table; see CLAUDE.md for the other games' offsets
-const LAUNCH_UTC = Date.UTC(2026, 11, 18); // Dec 18, 2026 (Eastern) = lecture #1
+const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026 (Eastern) = lecture #1
 const PUZZLE_TZ = 'America/New_York';
 const ARCHIVE_DAYS = 7;
 const OPENING = 30, LENGTH = 60, ENCORE = 90; // seconds on stage
+const ANSWER = 15; // seconds to answer the audience question
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -75,6 +76,8 @@ let playDay = today; // which day's prompt is on stage
 let prompt = null;
 let context, stream, source, capture, rate;
 let raw, captured, limit, cutAt, chunks, openingCut, encoreResult, encoreAsked;
+// Q&A: `phase` is 'lecture' or 'answer'; `stopAt` is the sample where the current phase ends.
+let phase, stopAt, lectureEnd, lecturePieces, question;
 let lastEntry = null;
 
 const micTrack = () => stream?.getAudioTracks()[0];
@@ -232,6 +235,7 @@ async function askEncore() {
     // Only in time if the clock hasn't run out. The clock never waits for the judges.
     if (verdict.encore && state === 'recording' && captured < (LENGTH - 1) * rate) {
       limit = ENCORE;
+      stopAt = ENCORE * rate;
       byId('cheer').hidden = false;
       byId('cheer-reason').textContent = 'You’re cooking, keep it up!';
       stageArt.set('smile', true);
@@ -266,18 +270,19 @@ function resetEndEarly() {
 function receive(block) {
   if (state !== 'recording') return;
   const before = captured;
-  const length = Math.min(block.length, limit * rate - captured);
+  const length = Math.min(block.length, stopAt - captured);
   let peak = 0;
   for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(block[i]));
   byId('mic-level').value = Math.min(1, peak * 4);
   raw.set(block.subarray(0, length), captured);
   captured += length;
-  const left = Math.max(0, Math.ceil(limit - captured / rate));
+  const left = Math.max(0, Math.ceil((stopAt - captured) / rate));
   byId('clock').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  byId('clock').classList.toggle('low', left <= 10);
 
   if (playDay === today && !TEST && before < 10 * rate && captured >= 10 * rate) lsSet(startedKey(today), true);
 
-  if (!encoreAsked && captured >= OPENING * rate) {
+  if (phase === 'lecture' && !encoreAsked && captured >= OPENING * rate) {
     encoreAsked = true;
     openingCut = quietestCut(Math.max(cutAt + rate, (OPENING - 2) * rate), captured);
     sendPiece(openingCut);
@@ -286,7 +291,7 @@ function receive(block) {
   } else if (captured - cutAt >= 8 * rate) {
     sendPiece(quietestCut(cutAt + 5 * rate, captured));
   }
-  if (captured >= limit * rate) finish();
+  if (captured >= stopAt) finish();
 }
 
 // ---------- Start ----------
@@ -308,12 +313,8 @@ byId('start').onclick = async () => {
     mute.gain.value = 0;
     if (TEST_AUDIO) {
       statusLine.textContent = 'Loading test audio…';
-      const decoded = await context.decodeAudioData(await (await fetch(TEST_AUDIO)).arrayBuffer());
-      const padded = context.createBuffer(1, rate * (ENCORE + 3), rate);
-      padded.copyToChannel(decoded.getChannelData(0).subarray(0, padded.length), 0);
-      source = context.createBufferSource();
-      source.buffer = padded;
-      source.connect(capture).connect(mute).connect(context.destination);
+      capture.connect(mute).connect(context.destination);
+      await playTestAudio(TEST_AUDIO, false);
       await resumed;
     } else {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Use a browser with microphone support on HTTPS.');
@@ -343,15 +344,19 @@ byId('start').onclick = async () => {
     }
     if (id !== operation) return;
     prompt = TEST ? testPrompt() : promptFor(playDay);
-    raw = new Float32Array(rate * (ENCORE + 1));
+    raw = new Float32Array(rate * (ENCORE + ANSWER + 2));
     captured = 0;
     cutAt = 0;
     chunks = [];
     limit = LENGTH;
+    phase = 'lecture';
+    stopAt = LENGTH * rate;
+    question = null;
     openingCut = 0;
     encoreAsked = false;
     encoreResult = null;
     byId('clock').textContent = '1:00';
+    byId('clock').classList.remove('low');
     byId('topic').textContent = prompt.text;
     byId('cheer').hidden = true;
     byId('lobby').hidden = true;
@@ -363,7 +368,7 @@ byId('start').onclick = async () => {
     indicate('Recording', true);
     state = 'recording';
     capture.port.onmessage = (event) => receive(event.data);
-    if (source) source.start();
+    if (source && !source.started) (source.started = true), source.start();
   } catch (error) {
     if (id === operation)
       backToLobby(
@@ -374,6 +379,18 @@ byId('start').onclick = async () => {
   }
 };
 
+// QA only: feed a file through the real pipeline instead of the mic (?test&audio=…&answer=…).
+async function playTestAudio(url, start = true) {
+  const decoded = await context.decodeAudioData(await (await fetch(url)).arrayBuffer());
+  const padded = context.createBuffer(1, rate * (ENCORE + 3), rate);
+  padded.copyToChannel(decoded.getChannelData(0).subarray(0, padded.length), 0);
+  if (source) try { source.stop(); } catch {}
+  source = context.createBufferSource();
+  source.buffer = padded;
+  source.connect(capture);
+  if (start) (source.started = true), source.start();
+}
+
 function testPrompt() {
   const wanted = params.get('prompt');
   return PROMPTS.find((p) => p.id === wanted) || PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
@@ -382,24 +399,91 @@ function testPrompt() {
 // ---------- Finish and grade ----------
 async function finish() {
   if (state !== 'recording') return;
-  state = 'grading';
   const id = operation;
-  byId('end-early').hidden = true;
+  resetEndEarly();
   sendPiece(captured);
+  if (phase === 'lecture') {
+    lectureEnd = captured;
+    lecturePieces = chunks.length;
+    return questionTime(id);
+  }
+  closeCurtain();
+}
+
+// ---------- Q&A ----------
+// The curtain drops, then reopens on a mic runner who brings the microphone to one seat. That
+// person asks the question that would most complete the lecture, and the speaker has 15 seconds.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function questionTime(id) {
+  state = 'qa';
+  indicate('Mic paused', false);
+  stageArt.set('neutral');
+  byId('stage').classList.remove('open');
+  byId('live').hidden = true;
+  byId('cheer').hidden = true;
+  byId('qa-card').hidden = false;
+  statusLine.textContent = '';
+  const curtain = sleep(4000); // time to read the card
+  try {
+    const transcript = await transcriptOf(chunks.slice(0, lecturePieces));
+    if (id !== operation) return;
+    question = (await api('question', { prompt, transcript })).question;
+  } catch {
+    if (id === operation) closeCurtain(); // no question: go straight to the judges
+    return;
+  }
+  await curtain;
+  if (id !== operation) return;
+  byId('qa-card').hidden = true;
+  byId('live').hidden = false;
+  byId('topic').parentElement.hidden = true;
+  byId('clock').textContent = '0:' + ANSWER;
+  byId('clock').classList.remove('low');
+  byId('stage').classList.add('open');
+  await sleep(900);
+  const at = await stageArt.ask(TEST ? Math.floor(Math.random() * 1000) : playDay + 17);
+  if (id !== operation) return;
+  const canvas = byId('audience'), bubble = byId('bubble');
+  byId('bubble-text').textContent = question;
+  bubble.hidden = false;
+  const half = bubble.offsetWidth / 2, room = byId('stage').clientWidth;
+  bubble.style.left = Math.max(half + 6, Math.min(room - half - 6, canvas.offsetLeft + at.x)) + 'px';
+  bubble.style.top = canvas.offsetTop + at.y + 'px';
+  bubble.style.setProperty('--tail', canvas.offsetLeft + at.x - parseFloat(bubble.style.left) + 'px');
+  await sleep(2000); // a moment to read the question before the clock starts
+  if (id !== operation) return;
+  if (TEST_AUDIO && params.get('answer')) await playTestAudio(params.get('answer'));
+  phase = 'answer';
+  cutAt = captured;
+  stopAt = captured + ANSWER * rate;
+  indicate('Recording', true);
+  state = 'recording';
+}
+
+function closeCurtain() {
+  state = 'grading';
+  byId('qa-card').hidden = true;
+  byId('end-early').hidden = true;
   releaseMic();
   indicate('Mic off', false);
   stageArt.set('neutral');
-  await grade(id);
+  stageArt.endAsk();
+  byId('bubble').hidden = true;
+  byId('stage').classList.remove('open');
+  grade(operation);
 }
+
 async function grade(id) {
   byId('retry').hidden = true;
   statusLine.textContent = 'The judges are conferring…';
   try {
     for (const piece of chunks) if (piece.text === null) await piece.promise.catch(() => startPiece(piece));
-    const transcript = await transcriptOf(chunks);
+    const transcript = await transcriptOf(chunks.slice(0, lecturePieces));
+    const answer = question ? await transcriptOf(chunks.slice(lecturePieces)) : '';
     if (id !== operation) return;
     const seconds = limit;
-    const result = await api('grade', { prompt, seconds, transcript });
+    const qa = question ? { question, answer } : undefined;
+    const result = await api('grade', { prompt, seconds, transcript, qa });
     if (id !== operation) return;
     const entry = {
       dayIndex: playDay,
@@ -407,10 +491,12 @@ async function grade(id) {
       promptId: prompt.id,
       text: prompt.text,
       seconds,
-      spoke: Math.round(captured / rate),
+      spoke: Math.round(lectureEnd / rate),
       encore: seconds === ENCORE,
       encoreReason: encoreResult?.reason || '',
       transcript,
+      question,
+      answer,
       score: result.score,
       grade: result,
       archive: playDay !== today,
@@ -445,6 +531,10 @@ function backToLobby(message) {
   byId('cheer').hidden = true;
   byId('retry').hidden = true;
   byId('end-early').hidden = true;
+  byId('bubble').hidden = true;
+  byId('qa-card').hidden = true;
+  stageArt.endAsk();
+  byId('topic').parentElement.hidden = false;
   byId('lobby').hidden = false;
   byId('start').disabled = false;
   stageArt.set('neutral');
@@ -480,6 +570,8 @@ function showResult(entry, fresh = false) {
   byId('stage').classList.add('open');
   byId('lobby').hidden = true;
   byId('live').hidden = false;
+  byId('topic').parentElement.hidden = false;
+  byId('bubble').hidden = true;
   byId('cheer').hidden = true;
   byId('retry').hidden = true;
   byId('topic').textContent = entry.text;
@@ -510,7 +602,7 @@ function showResult(entry, fresh = false) {
     if (m.gain) addText(li, 'b', `+${m.gain}`, 'gain');
     li.append(m.point);
   });
-  showTranscript(entry.transcript, g.highlights || []);
+  showTranscript(entry, g.highlights || []);
   const card = PROMPTS.find((p) => p.id === entry.promptId);
   byId('card-box').hidden = !card;
   if (card) {
@@ -551,7 +643,8 @@ function findQuote(tokens, quote, from) {
 }
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 
-function showTranscript(text, highlights) {
+// The lecture, then the Q&A answer, each with the judge's highlights marked where the quote is found.
+function showTranscript(entry, highlights) {
   const box = byId('transcript');
   const note = byId('note');
   note.hidden = true;
@@ -559,36 +652,48 @@ function showTranscript(text, highlights) {
   box.replaceChildren();
   byId('unplaced').replaceChildren();
   byId('lecture').querySelector('.legend').hidden = !highlights.length;
-  if (!text) return box.append('The judges couldn’t hear any speech.');
-  const tokens = words(text);
-  const spans = [];
-  let cursor = 0;
+  const parts = [{ text: entry.transcript || '' }];
+  if (entry.question) parts.push({ text: entry.answer || '', question: entry.question });
+  for (const part of parts) {
+    part.tokens = words(part.text);
+    part.spans = [];
+    part.cursor = 0;
+  }
   highlights.forEach((h) => {
-    const range = findQuote(tokens, h.quote, cursor);
-    if (!range || spans.some((s) => range[0] <= s.last && range[1] >= s.first)) {
-      const li = addText(byId('unplaced'), 'li', '', 'hl ' + h.verdict);
-      addText(li, 'b', signed(h.points) + ' ');
-      li.append(`“${h.quote}” `, h.note);
+    for (const part of parts) {
+      const range = findQuote(part.tokens, h.quote, part.cursor);
+      if (!range || part.spans.some((s) => range[0] <= s.last && range[1] >= s.first)) continue;
+      part.spans.push({ first: range[0], last: range[1], h });
+      part.cursor = range[1] + 1;
       return;
     }
-    spans.push({ first: range[0], last: range[1], h });
-    cursor = range[1] + 1;
+    const li = addText(byId('unplaced'), 'li', '', 'hl ' + h.verdict);
+    addText(li, 'b', signed(h.points) + ' ');
+    li.append(`“${h.quote}” `, h.note);
   });
-  spans.sort((a, b) => a.first - b.first);
-  let pos = 0;
   const marks = [];
-  for (const s of spans) {
-    const start = tokens[s.first].start, end = tokens[s.last].end;
-    box.append(text.slice(pos, start));
-    const mark = addText(box, 'mark', text.slice(start, end), 'hl ' + s.h.verdict);
-    mark.tabIndex = 0;
-    mark.setAttribute('role', 'button');
-    mark.onclick = () => select(mark, s.h);
-    mark.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), select(mark, s.h));
-    marks.push([mark, s.h]);
-    pos = end;
+  for (const part of parts) {
+    if (part.question) addText(box, 'p', '🙋 ' + part.question, 'qa-question');
+    const p = addText(box, 'p', '');
+    if (!part.text) {
+      p.textContent = part.question ? 'No answer.' : 'The judges couldn’t hear any speech.';
+      continue;
+    }
+    part.spans.sort((a, b) => a.first - b.first);
+    let pos = 0;
+    for (const s of part.spans) {
+      const start = part.tokens[s.first].start, end = part.tokens[s.last].end;
+      p.append(part.text.slice(pos, start));
+      const mark = addText(p, 'mark', part.text.slice(start, end), 'hl ' + s.h.verdict);
+      mark.tabIndex = 0;
+      mark.setAttribute('role', 'button');
+      mark.onclick = () => select(mark, s.h);
+      mark.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), select(mark, s.h));
+      marks.push([mark, s.h]);
+      pos = end;
+    }
+    p.append(part.text.slice(pos));
   }
-  box.append(text.slice(pos));
 
   function select(mark, h) {
     box.querySelectorAll('mark.selected').forEach((m) => m.classList.remove('selected'));

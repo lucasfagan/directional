@@ -11,6 +11,10 @@ const stageArt = (() => {
   let base = 0,
     burst = 0,
     burstUntil = 0;
+  // Q&A: a mic runner walks in from the side to one seat and hands over a microphone.
+  let qa = null;
+  const ROWS = { y: [67, 92, 125], s: [1, 1.45, 2], gap: [18, 26, 35] };
+  const WALK_MS = 2600;
   const crowdLevel = () => (performance.now() < burstUntil ? burst : base);
   const CLAP = [0, 0.25, 0.6, 0.9, 1];
   const seat = (id) => {
@@ -29,9 +33,10 @@ const stageArt = (() => {
   function face(x, y, s, id, frame, level) {
     const expression = currentMood;
     const r = seat(id);
-    const standing = level >= 4 || (level === 3 && r < 0.35);
-    const clapping = level > 0 && r < CLAP[level];
-    let mood = expression;
+    const asking = qa?.handed && qa.id === id;
+    const standing = asking || level >= 4 || (level === 3 && r < 0.35);
+    const clapping = !asking && level > 0 && r < CLAP[level];
+    let mood = asking ? 'smile' : expression;
     if (clapping && (mood === 'neutral' || mood === 'angry')) mood = 'smile';
     if (level < 0 && r < 0.35) mood = 'angry';
     const bob = (celebrating || standing) && !motion.matches ? Math.floor(((frame + id) % 4) / 2) * 2 : 0;
@@ -88,7 +93,11 @@ const stageArt = (() => {
       box(4, 6, 1, 1, '#753e4c');
       box(8, 6, 1, 1, '#753e4c');
     }
-    if (clapping && !celebrating) {
+    if (asking) {
+      box(8, 8, 2, 2, complexion);
+      box(8, 5, 2, 3, '#3b3045');
+      box(8, 4, 2, 1, '#d8c2a3');
+    } else if (clapping && !celebrating) {
       const shut = motion.matches || (frame + id) % 2 === 0;
       box(shut ? 4 : 2, 9, 2, 2, complexion);
       box(shut ? 6 : 8, 9, 2, 2, complexion);
@@ -130,6 +139,7 @@ const stageArt = (() => {
         face(x + 1, y - 2 + (i % 2), s, (row + 1) * 31 + i, frame, level);
       }
     }
+    if (qa) runner(w);
     rect(0, 157, w, 35, '#985b48');
     rect(0, 159, w, 3, '#e2a468');
     for (let i = 0; i < w / 48; i++) {
@@ -144,6 +154,43 @@ const stageArt = (() => {
     rect(center + 12, 155, 5, 6, '#3b3045');
     rect(center + 12, 154, 4, 2, '#d8c2a3');
   }
+  // The runner: full height, dark staff shirt and a lanyard, walking along the front row.
+  function runner(w) {
+    const s = 2,
+      t = Math.min(1, (performance.now() - qa.start) / WALK_MS),
+      eased = motion.matches ? 1 : 1 - (1 - t) ** 2,
+      x = qa.fromX + (qa.toX - qa.fromX) * eased,
+      walking = t < 1 && !motion.matches,
+      step = walking ? Math.floor(performance.now() / 140) % 2 : 2,
+      box = (a, b, bw, bh, c) => rect(x - 6 * s + a * s, 157 - 26 * s + b * s, bw * s, bh * s, c);
+    const legs = '#1c1626', shirt = '#2b2236', skinTone = '#c98973';
+    box(step === 0 ? 2 : step === 1 ? 4 : 3, 17, 2, 9, legs);
+    box(step === 0 ? 8 : step === 1 ? 6 : 7, 17, 2, 9, legs);
+    box(1, 8, 10, 9, shirt);
+    box(6, 9, 1, 5, '#fdce77');
+    box(0, 9, 1, 6, shirt);
+    box(11, 9, 1, 6, shirt);
+    box(0, 15, 1, 1, skinTone);
+    box(11, 15, 1, 1, skinTone);
+    box(3, 1, 7, 7, skinTone);
+    box(2, 0, 8, 2, '#362d42');
+    box(4, 4, 1, 1, '#34273d');
+    box(8, 4, 1, 1, '#34273d');
+    box(5, 6, 3, 1, '#753e4c');
+    if (!qa.handed) {
+      box(qa.toX > qa.fromX ? 11 : 0, 12, 1, 3, '#3b3045');
+      box(qa.toX > qa.fromX ? 11 : 0, 11, 1, 1, '#d8c2a3');
+    }
+    if (t >= 1 && !qa.handed) {
+      qa.handed = true;
+      qa.done();
+    }
+  }
+  function animate() {
+    draw();
+    if (qa && !qa.handed) requestAnimationFrame(animate);
+  }
+
   let timer;
   function refresh() {
     clearInterval(timer);
@@ -162,6 +209,38 @@ const stageArt = (() => {
       base = burst = burstUntil = 0;
       draw();
     },
+    // Q&A: pick today's seat from `seed`, walk the mic over, and resolve with the point above the
+    // asker's head (CSS pixels from the canvas's top left) once they have the mic.
+    ask(seed) {
+      const w = canvas.width,
+        row = seed % 3 === 0 ? 1 : 2,
+        gap = ROWS.gap[row],
+        count = Math.floor(w / gap),
+        i = 2 + Math.floor(seat(seed * 7 + 3) * Math.max(1, count - 4)),
+        s = ROWS.s[row],
+        x = i * gap + (row % 2) * 11 + 1,
+        top = ROWS.y[row] - 2 + (i % 2) - 5 * s,
+        center = x + 6 * s,
+        side = center < w / 2 ? -1 : 1;
+      return new Promise((done) => {
+        qa = {
+          id: (row + 1) * 31 + i,
+          fromX: side < 0 ? -20 : w + 20,
+          toX: center + side * (row === 2 ? 30 : 28),
+          start: performance.now(),
+          handed: false,
+          done: () => {
+            const scale = canvas.clientWidth / w;
+            done({ x: center * scale, y: (top - 3) * scale });
+          },
+        };
+        animate();
+      });
+    },
+    endAsk() {
+      qa = null;
+      draw();
+    },
     // A reaction that lasts `ms`, then the crowd settles.
     react(level, ms = 3500) {
       burst = level;
@@ -172,8 +251,8 @@ const stageArt = (() => {
   };
 })();
 
-// Hand-lettered five-pixel capitals keep the marquee sharp at arcade scale.
-(() => {
+// Hand-lettered five-pixel capitals keep the marquee titles sharp at arcade scale.
+function pixelTitle(title, lines) {
   const glyphs = {
     E: [31, 16, 16, 30, 16, 16, 31],
     X: [17, 17, 10, 4, 10, 17, 17],
@@ -183,14 +262,19 @@ const stageArt = (() => {
     L: [16, 16, 16, 16, 16, 16, 31],
     C: [15, 16, 16, 16, 16, 16, 15],
     U: [17, 17, 17, 17, 17, 17, 14],
+    Q: [14, 17, 17, 17, 21, 18, 13],
+    A: [14, 17, 17, 31, 17, 17, 17],
+    '&': [12, 18, 20, 8, 21, 18, 13],
   };
-  const title = document.querySelector('h1'),
+  const longest = Math.max(...lines.map((w) => w.length)),
     art = document.createElement('canvas');
-  art.width = 43;
-  art.height = 18;
+  art.width = longest * 6 + 1;
+  art.height = lines.length * 9;
   art.setAttribute('aria-hidden', 'true');
+  // Same pixel size as the seven-letter EXPERT LECTURE title.
+  art.style.width = `min(82%, ${Math.round((art.width / 43) * 294)}px)`;
   const c = art.getContext('2d');
-  ['EXPERT', 'LECTURE'].forEach((word, line) => {
+  lines.forEach((word, line) => {
     for (const [offset, color] of [
       [1, '#9f5060'],
       [0, '#ffd47a'],
@@ -200,11 +284,13 @@ const stageArt = (() => {
         glyphs[letter].forEach((bits, y) => {
           for (let x = 0; x < 5; x++)
             if (bits & (16 >> x))
-              c.fillRect((7 - word.length) * 3 + i * 6 + x + offset, line * 9 + y + offset, 1, 1);
+              c.fillRect((longest - word.length) * 3 + i * 6 + x + offset, line * 9 + y + offset, 1, 1);
         }),
       );
     }
   });
-  title.setAttribute('aria-label', 'Expert Lecture');
+  title.setAttribute('aria-label', lines.join(' '));
   title.replaceChildren(art);
-})();
+}
+pixelTitle(document.querySelector('#lobby h1'), ['EXPERT', 'LECTURE']);
+pixelTitle(document.querySelector('#qa-card h1'), ['Q&A']);
