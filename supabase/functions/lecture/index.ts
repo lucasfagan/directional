@@ -53,6 +53,7 @@ function readPrompt(p: any) {
     basics: clip(p?.basics, 400),
     terms: clipList(p?.terms, 14, 120),
     wisdom: clipList(p?.wisdom, 7, 240),
+    more: clipList(p?.more, 20, 260),
   };
   if (!prompt.subject) throw new Error("missing prompt");
   return prompt;
@@ -128,7 +129,7 @@ The score is a percentile: where this talk would rank among talks by ordinary ad
 
 Judge the substance only. Stories, opinions, off-topic remarks and filler earn nothing, so a long rambling talk scores the same as a short one with the same correct content: time spent rambling is time not spent explaining. Two talks that cover clearly different amounts of correct explanation must get clearly different scores.
 
-Judge the way a kind, knowledgeable listener would. Ignore filler, stumbles, grammar and transcription errors. Give credit for anything correct, even if loosely worded. The card is a guide to what matters, not a checklist: credit correct ideas that are not on it. Explaining beats listing: naming a term without saying what it means earns little.
+Judge the way a kind, knowledgeable listener would. Ignore filler, stumbles, grammar and transcription errors. Give credit for anything correct, even if loosely worded. The card is a guide to what matters, not a checklist: wisdom lists the most important points in order, and more lists further correct points that round out the subject. Use both to recognize correct claims and to choose what was missed, and still credit correct ideas that are on neither. Explaining beats listing: naming a term without saying what it means earns little.
 
 Mistakes: a clearly false claim costs a few points, usually 1 to 5; up to 10 only for a confident misconception at the heart of the subject. A simplification, loose wording or an unclear statement is not wrong: mark it partial or skip it. Statements that add nothing (vague, off-topic, repeated) cost nothing: skip them. When unsure, give the benefit of the doubt.
 
