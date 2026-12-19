@@ -40,6 +40,7 @@ const sfx = (() => {
   }
   const curtainOpen = () => tune([60, 64, 67, 72, 76], 0.075);
   const curtainClose = () => tune([72, 67, 64, 60, 55], 0.075);
+  const tick = () => tune([69], 0.09, { vol: 0.06 });                  // countdown beep
   const go = () => tune([81, null, 88], 0.07, { vol: 0.06 });          // the clock starts
   const question = () => tune([67, 71], 0.09, { slide: 2, vol: 0.06 }); // Q&A
 
@@ -138,5 +139,5 @@ const sfx = (() => {
     }
   }
 
-  return { unlock, curtainOpen, curtainClose, go, question, applause };
+  return { unlock, curtainOpen, curtainClose, tick, go, question, applause };
 })();

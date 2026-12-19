@@ -424,8 +424,9 @@ byId('start').onclick = async () => {
     await stageArt.leave();
     if (id !== operation) return;
     byId('live').hidden = false;
+    statusLine.textContent = 'Your clock starts in…';
+    if (!(await countdown(id))) return;
     statusLine.textContent = 'You have the floor.';
-    sfx.go();
     resetEndEarly();
     byId('end-early').hidden = false;
     indicate('Recording', true);
@@ -495,6 +496,23 @@ function say(at, parts) {
 // The curtain drops, then reopens on a mic runner who brings the microphone to one seat. That
 // person asks the question that would most complete the lecture, and the speaker has 15 seconds.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 3, 2, 1, GO! in pixel lettering under the clock, with a beep on each; the clock starts on GO.
+async function countdown(id) {
+  const el = byId('countdown');
+  indicate('Get ready', false);
+  el.hidden = false;
+  for (const n of ['3', '2', '1']) {
+    pixelTitle(el, [n]);
+    sfx.tick();
+    await sleep(800);
+    if (id !== operation) return (el.hidden = true), false;
+  }
+  pixelTitle(el, ['GO!']);
+  sfx.go();
+  setTimeout(() => (el.hidden = true), 700);
+  return true;
+}
+
 async function questionTime(id) {
   state = 'qa';
   indicate('Mic paused', false);
@@ -528,10 +546,12 @@ async function questionTime(id) {
   if (id !== operation) return;
   say(at, [question]);
   sfx.question();
-  await sleep(2000); // a moment to read the question before the clock starts
+  await sleep(800); // a moment to read the question, then a 3-2-1 before the clock starts
   if (id !== operation) return;
+  statusLine.textContent = 'Your answer starts in…';
+  if (!(await countdown(id))) return;
+  statusLine.textContent = 'Answer now.';
   if (TEST_AUDIO && params.get('answer')) await playTestAudio(params.get('answer'));
-  sfx.go();
   phase = 'answer';
   cutAt = captured;
   stopAt = captured + ANSWER * rate;

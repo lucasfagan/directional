@@ -316,6 +316,22 @@ summary {
   height: 10px;
   accent-color: #87d5ad;
 }
+#countdown {
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 10px 20px;
+  background: #21152b;
+  border: 3px solid #ecae68;
+  box-shadow: 5px 5px #38172a;
+}
+#countdown canvas {
+  display: block;
+  margin: 0 auto;
+  width: auto !important;
+  height: clamp(48px, 9vh, 76px);
+  image-rendering: pixelated;
+  filter: drop-shadow(3px 3px #38172a);
+}
 .bill h1 canvas {
   display: block;
   width: min(82%, 294px);
