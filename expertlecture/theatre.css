@@ -163,6 +163,11 @@ h1 {
   max-width: 38ch;
   margin-inline: auto;
 }
+.bill .judged {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: var(--gold);
+}
 #live {
   position: absolute;
   inset: 20px 6% auto;
