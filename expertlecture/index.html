@@ -35,6 +35,8 @@
 </footer>
 <section id="results" hidden>
 <button id="back-today" hidden>◂ Today’s lecture</button>
+<div id="tabs" role="tablist"><button id="tab-results" role="tab" aria-selected="true">Results</button><button id="tab-learn" role="tab" aria-selected="false">Learn</button></div>
+<div id="results-main">
 <div id="score-card">
   <div id="score-num"></div>
   <div id="tier-name"></div>
@@ -55,6 +57,20 @@
 <details id="card-box"><summary>What the judges were listening for</summary>
 <p id="card-basics"></p>
 <ul id="card-wisdom"></ul></details>
+</div>
+<div id="learn" hidden>
+<p class="learn-intro">A short lesson written for you, from what you said.</p>
+<p id="learn-status"></p>
+<button id="learn-retry" hidden>Try again</button>
+<div id="lesson" hidden>
+<div class="panel"><h3>What you’ve got</h3><p id="learn-know"></p></div>
+<div class="panel fix" id="learn-fix-box"><h3>Fix this first</h3><p id="learn-fix"></p></div>
+<div class="panel core"><h3>The big idea</h3><p id="learn-core"></p></div>
+<div class="panel"><h3>Three building blocks</h3><ol id="learn-steps"></ol></div>
+<div class="panel"><h3>Hear it in 30 seconds</h3><p id="learn-recap" class="recap"></p></div>
+<div class="panel"><h3>Test yourself</h3><div id="learn-check"></div></div>
+</div>
+</div>
 </section>
 <section id="archive" aria-label="Past lectures">
 <h2>Archive</h2>

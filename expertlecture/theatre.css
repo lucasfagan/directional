@@ -505,6 +505,25 @@ mark.hl:focus-visible, mark.hl.selected { outline: 2px solid var(--cream); outli
 #end-early { margin: 22px 0 10px; padding: 6px 14px; background: #3a2740; color: var(--cream); border-color: #9e7151; }
 #end-early.armed { background: #ef8990; color: #281723; }
 #card-box p { margin: 8px 0; }
+#tabs { display: flex; gap: 0; margin: 10px 0 4px; border-bottom: 2px solid #704755; }
+#tabs button {
+  background: transparent; color: #a998a6; border: 2px solid transparent; border-bottom: 0;
+  box-shadow: none; padding: 6px 16px; margin-bottom: -2px; font-size: 0.9rem;
+}
+#tabs button[aria-selected="true"] { background: #291f36; color: var(--gold); border-color: #704755; border-bottom: 2px solid #291f36; }
+.learn-intro { color: #a998a6; font-size: 0.85rem; }
+#learn-status { color: var(--cream); }
+#lesson .panel p { margin: 0; line-height: 1.55; }
+#lesson .fix { border-color: #ef8990; }
+#lesson .fix h3 { color: #ef8990; }
+#lesson .core { border-color: var(--gold); }
+#lesson .core p { color: var(--cream); font-weight: bold; }
+#learn-steps li { line-height: 1.55; }
+#learn-steps b { display: block; color: var(--cream); }
+#lesson .recap { font-style: italic; color: #dcbca8; }
+#learn-check details { margin: 6px 0; }
+#learn-check summary { color: var(--cream); }
+#learn-check details p { margin: 4px 0 0 18px; color: #87d5ad; }
 #qa-card .qa-time { margin-top: 10px; color: var(--gold); font-weight: bold; }
 #cheer small { display: block; color: #3c2032; font-weight: bold; font-size: 0.85rem; }
 #toast {

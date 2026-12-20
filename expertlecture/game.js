@@ -680,6 +680,7 @@ function showResult(entry, fresh = false) {
   byId('topic').textContent = entry.text;
   byId('results').hidden = false;
   byId('back-today').hidden = entry.dayIndex === today || TEST;
+  showTab('results');
   byId('again').hidden = !TEST;
 
   const mood = level >= 95 ? 'stars' : level >= 85 ? 'hearts' : level >= 65 ? 'smile'
@@ -723,6 +724,74 @@ function showResult(entry, fresh = false) {
   renderArchive();
   if (!entry.archive && !entry.test) communityStats(entry);
   if (fresh) byId('score-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ---------- Learn tab ----------
+// A lesson written for this player from their talk and the judge's verdict, fetched the first time
+// the tab is opened and kept with the result.
+function showTab(name) {
+  byId('tab-results').setAttribute('aria-selected', String(name === 'results'));
+  byId('tab-learn').setAttribute('aria-selected', String(name === 'learn'));
+  byId('results-main').hidden = name !== 'results';
+  byId('learn').hidden = name !== 'learn';
+  if (name === 'learn') loadLesson(lastEntry);
+}
+byId('tab-results').onclick = () => showTab('results');
+byId('tab-learn').onclick = () => showTab('learn');
+byId('learn-retry').onclick = () => loadLesson(lastEntry);
+
+let lessonFor = null;
+async function loadLesson(entry) {
+  if (!entry) return;
+  byId('learn-retry').hidden = true;
+  if (entry.lesson) return renderLesson(entry.lesson);
+  byId('lesson').hidden = true;
+  byId('learn-status').textContent = 'Your tutor is writing a lesson for you…';
+  if (lessonFor === entry) return;
+  lessonFor = entry;
+  const prompt = PROMPTS.find((p) => p.id === entry.promptId) || { text: entry.text };
+  const qa = entry.question ? { question: entry.question, answer: entry.answer || '' } : undefined;
+  try {
+    const g = entry.grade || {};
+    entry.lesson = await api('learn', {
+      prompt, transcript: entry.transcript || '', qa,
+      grade: { highlights: g.highlights || [], missed: g.missed || [] },
+    });
+    if (!entry.test) {
+      const past = history();
+      if (past[entry.dayIndex]?.transcript === entry.transcript) {
+        past[entry.dayIndex].lesson = entry.lesson;
+        lsSet(HISTORY_KEY, past);
+      }
+    }
+    if (lastEntry === entry && !byId('learn').hidden) renderLesson(entry.lesson);
+  } catch {
+    if (lastEntry === entry) {
+      byId('learn-status').textContent = 'The tutor couldn’t be reached.';
+      byId('learn-retry').hidden = false;
+    }
+  } finally {
+    lessonFor = null;
+  }
+}
+function renderLesson(l) {
+  byId('learn-status').textContent = '';
+  byId('learn-know').textContent = l.know;
+  byId('learn-fix').textContent = l.fix;
+  byId('learn-fix-box').hidden = !l.fix;
+  byId('learn-core').textContent = l.core;
+  fillList(byId('learn-steps'), l.steps || [], (li, s) => {
+    addText(li, 'b', s.title);
+    li.append(s.body);
+  });
+  byId('learn-recap').textContent = l.recap;
+  byId('learn-check').replaceChildren(...(l.check || []).map((c) => {
+    const d = document.createElement('details');
+    addText(d, 'summary', c.q);
+    addText(d, 'p', c.a);
+    return d;
+  }));
+  byId('lesson').hidden = false;
 }
 
 // ---------- Annotated transcript ----------
@@ -813,6 +882,8 @@ function showTranscript(entry, highlights) {
     points.className = h.verdict;
     byId('note-text').textContent = h.note;
     note.hidden = false;
+    noteJustOpened = true; // the click that opened it (e.g. on an archive entry) mustn't close it
+    setTimeout(() => (noteJustOpened = false));
     const panel = byId('lecture').getBoundingClientRect(), r = mark.getClientRects();
     const last = r[r.length - 1] || mark.getBoundingClientRect();
     note.style.top = last.bottom - panel.top + 6 + 'px';
@@ -944,8 +1015,15 @@ byId('puzzle-label').textContent = TEST ? 'Test mode' : `#${today + 1} · ${dayL
 renderArchive();
 if (!TEST && history()[today]) showResult(history()[today]);
 else if (!TEST && lockedToday()) showLock();
-byId('note').onclick = () => {
+// Any click outside a highlight closes the open note.
+let noteJustOpened = false;
+function closeNote() {
+  if (noteJustOpened) return;
+  if (byId('note').hidden) return;
   byId('note').hidden = true;
   byId('lecture').style.paddingBottom = '';
   byId('transcript').querySelectorAll('mark.selected').forEach((m) => m.classList.remove('selected'));
-};
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('#transcript mark.hl')) closeNote();
+});
