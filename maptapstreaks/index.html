@@ -283,7 +283,8 @@
     .start-note { font-size: 0.78rem; color: var(--text-dim); line-height: 1.45; margin-top: 6px; }
     .start-note:empty { display: none; }
     .start-note strong { color: var(--text); }
-    #start-hard { margin-top: 14px; }
+    #start-hard, #start-us { margin-top: 14px; }
+    .res-other-item + .res-other-item { margin-top: 10px; }
     .res-other { margin-top: 12px; text-align: center; }
     .new-badge {
       display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; vertical-align: 1px;
@@ -425,6 +426,10 @@
         <button class="btn btn-secondary btn-block" id="btn-start-hard">🌑 Play hard mode <span class="new-badge">New</span></button>
         <div class="start-note">The continent each country is on goes dark, so you have to find it from the rest of the map.</div>
       </div>
+      <div id="start-us">
+        <button class="btn btn-secondary btn-block" id="btn-start-us">🇺🇸 Play US states <span class="new-badge">New</span></button>
+        <div class="start-note" id="start-us-note"></div>
+      </div>
     </div>
   </div>
 
@@ -447,7 +452,7 @@
         <div class="miles-txt" id="miles-txt"></div>
       </div>
       <div class="prompt-hint">
-        <span class="hint-hold">Press &amp; hold on the country to guess. Drag &amp; pinch to explore.</span>
+        <span class="hint-hold">Press &amp; hold on it to guess. Drag &amp; pinch to explore.</span>
         <span class="hint-tap">Tap to drop a pin, then confirm. Drag &amp; pinch to explore.</span>
       </div>
       <div class="miss-msg" id="miss-msg"></div>
@@ -481,13 +486,10 @@
         <button class="btn btn-secondary" id="btn-view-map">View map</button>
       </div>
       <button class="btn btn-secondary btn-block" id="btn-play-again" style="display:none;margin-top:10px">Play Again</button>
-      <div class="res-other" id="res-other">
-        <button class="btn btn-secondary btn-block" id="btn-other"></button>
-        <div class="start-note" id="other-note"></div>
-      </div>
+      <div class="res-other" id="res-other"></div>
       <div class="next-in" id="next-in"></div>
 
-      <div class="section-title">Countries</div>
+      <div class="section-title" id="found-title">Countries</div>
       <div class="found-list" id="found-list"></div>
 
       <div class="section-title" id="stats-title">Your stats</div>
@@ -629,7 +631,12 @@
   // miles-budget scores use 600000 so the two rule sets don't mix.
   const STATS_DAY_OFFSET = 600000;
   const HARD_STATS_OFFSET = 900000; // hard mode (continents go dark) has its own daily pool
-  const statsOffset = blackout => blackout ? HARD_STATS_OFFSET : STATS_DAY_OFFSET;
+  const US_STATS_OFFSET = 1200000; // US states mode has its own daily pool
+  const statsOffset = m => m === 'hard' ? HARD_STATS_OFFSET : m === 'us' ? US_STATS_OFFSET : STATS_DAY_OFFSET;
+
+  // Three separate daily runs: 'normal', 'hard' (continents go dark; "blackout" in
+  // code and storage) and 'us' (the lower 48 states on a globe locked to the US).
+  const entryMode = e => e.us ? 'us' : e.blackout ? 'hard' : 'normal';
 
   const TEST_MODE = new URLSearchParams(location.search).has('test');
 
@@ -639,6 +646,8 @@
   const RULES_V2_DAY = 5;                     // Oct 22: miles budget replaced one-miss-and-out
   const HOLD_MS    = 500;
   const MILE_BUDGET = 1000; // total miles of misses allowed per run
+  const US_MILE_BUDGET = 300; // US states mode: the map is a lot smaller
+  const budgetFor = m => m === 'us' ? US_MILE_BUDGET : MILE_BUDGET;
   const KM_TO_MI   = 0.621371;
   const MOVE_CANCEL_PX = 10;
   const SHARE_URL  = 'https://directional.global/maptapstreaks';
@@ -657,6 +666,11 @@
   const CONTINENTS_URL = 'continents.json';
   const MAIN_CONTINENTS = ['Africa', 'Europe', 'Asia', 'North America', 'South America', 'Oceania']; // Antarctica stays lit
   const DARK_EVERY = 5; // another continent goes dark per this many found
+  // US states mode: lower 48 + DC, from the Census 1:500k cartographic boundaries.
+  // Built by tools/maptapstreaks/build-us-states.mjs.
+  const US_URL = 'us-states.json';
+  const US_BOUNDS = [[-125, 24.3], [-66.9, 49.5]]; // the lower 48
+  const US_MAX_BOUNDS = [[-150, 8], [-40, 64]];    // how far you can pan in US mode
 
   // ═══════════════════════════════════════════════════════════════
   // COUNTRIES — [display name, tier, world-atlas name (if different)]
@@ -740,6 +754,23 @@
     'Siachen Glacier': 'the Siachen Glacier', 'Antarctica': 'Antarctica',
   };
 
+  // US states mode targets. Alaska and Hawaii sit it out (too easy to need asking).
+  const STATES = [
+    ['California', 'E'], ['Texas', 'E'], ['Florida', 'E'], ['Washington', 'E'], ['Oregon', 'E'],
+    ['Nevada', 'E'], ['Arizona', 'E'], ['Utah', 'E'], ['Colorado', 'E'], ['Idaho', 'E'], ['Montana', 'E'],
+    ['Michigan', 'E'], ['Maine', 'E'], ['Louisiana', 'E'], ['Oklahoma', 'E'], ['New York', 'E'],
+
+    ['New Mexico', 'M'], ['Wyoming', 'M'], ['North Dakota', 'M'], ['South Dakota', 'M'], ['Nebraska', 'M'],
+    ['Kansas', 'M'], ['Minnesota', 'M'], ['Wisconsin', 'M'], ['Iowa', 'M'], ['Missouri', 'M'],
+    ['Arkansas', 'M'], ['Illinois', 'M'], ['Indiana', 'M'], ['Ohio', 'M'], ['Kentucky', 'M'],
+    ['Tennessee', 'M'], ['Mississippi', 'M'], ['Alabama', 'M'], ['Georgia', 'M'], ['South Carolina', 'M'],
+    ['North Carolina', 'M'], ['Virginia', 'M'], ['West Virginia', 'M'], ['Pennsylvania', 'M'],
+
+    ['Vermont', 'H'], ['New Hampshire', 'H'], ['Massachusetts', 'H'], ['Rhode Island', 'H'],
+    ['Connecticut', 'H'], ['New Jersey', 'H'], ['Delaware', 'H'], ['Maryland', 'H'],
+  ].map(([name, tier]) => ({ name, tier, atlas: name }));
+  const US_DISPLAY = { 'District of Columbia': 'Washington, D.C.' };
+
   const TIER_EMOJI = { E: '🟩', M: '🟧', H: '🟥' };
 
   // ═══════════════════════════════════════════════════════════════
@@ -782,15 +813,15 @@
     return { E: 0.1, M: 0.35, H: 0.55 };
   }
 
-  function buildSequence(seed) {
+  function buildSequence(seed, list = COUNTRIES) {
     const rand = mulberry32(seed);
     const pools = { E: [], M: [], H: [] };
-    COUNTRIES.forEach((c, i) => pools[c.tier].push(i));
+    list.forEach((c, i) => pools[c.tier].push(i));
     const seq = [];
-    while (seq.length < COUNTRIES.length) {
+    while (seq.length < list.length) {
       const round = seq.length;
       const w = { ...tierWeights(round) };
-      const prev2 = seq.slice(-2).map(i => COUNTRIES[i].tier);
+      const prev2 = seq.slice(-2).map(i => list[i].tier);
       if (round > 0 && prev2.length === 2 && prev2.every(t => t === 'E')) w.E = 0;
       Object.keys(w).forEach(t => { if (!pools[t].length) w[t] = 0; });
       let total = w.E + w.M + w.H;
@@ -817,11 +848,18 @@
   const EARTH_KM = 6371;
   let ALL_FEATURES = []; // { name, geometry, bounds }
   let TARGET_SHAPES = [];
+  let US_FEATURES = [];  // lower 48 + DC: { name, geometry, display, bounds, areaKm2 }
+  let STATE_SHAPES = []; // per STATES index (into US_FEATURES)
+
+  // The current run's targets and their shapes
+  const isUS = () => !!(game && game.us);
+  const TL = () => isUS() ? STATES : COUNTRIES;
+  const TS = () => isUS() ? STATE_SHAPES : TARGET_SHAPES;
   let CONTINENTS = null; // { regions: { name: geometry }, countries: { name: [continent] } } // per COUNTRIES index: { geometry, display, bounds, areaKm2 }
 
   // Insert points along long edges so d3's great-circle edges match the
   // straight lines MapLibre draws (e.g. the 49th parallel).
-  function densifyRing(ring, step = 0.25) {
+  function densifyRing(ring, step = 0.25) { // state outlines use 0.05 (straight borders like Colorado's)
     const out = [];
     for (let i = 0; i < ring.length - 1; i++) {
       const [x1, y1] = ring[i], [x2, y2] = ring[i + 1];
@@ -834,9 +872,9 @@
     return out;
   }
 
-  function densify(geom) {
-    if (geom.type === 'Polygon') return { type: 'Polygon', coordinates: geom.coordinates.map(r => densifyRing(r)) };
-    if (geom.type === 'MultiPolygon') return { type: 'MultiPolygon', coordinates: geom.coordinates.map(p => p.map(r => densifyRing(r))) };
+  function densify(geom, step) {
+    if (geom.type === 'Polygon') return { type: 'Polygon', coordinates: geom.coordinates.map(r => densifyRing(r, step)) };
+    if (geom.type === 'MultiPolygon') return { type: 'MultiPolygon', coordinates: geom.coordinates.map(p => p.map(r => densifyRing(r, step))) };
     return geom;
   }
 
@@ -886,6 +924,7 @@
       fetch(ATLAS_URL).then(r => r.json()),
       fetch(SMALL_URL).then(r => r.ok ? r.json() : {}).catch(() => ({})),
       fetch(CONTINENTS_URL).then(r => r.ok ? r.json() : null).catch(() => null).then(c => { CONTINENTS = c; }),
+      fetch(US_URL).then(r => r.ok ? r.json() : null).catch(() => null).then(loadStates),
     ]);
     const geoms = topo.objects.countries.geometries;
     const byName = {};
@@ -907,7 +946,32 @@
     });
   }
 
+  function loadStates(topo) {
+    if (!topo) return;
+    US_FEATURES = topojson.feature(topo, topo.objects.states).features.map(f => {
+      const geometry = densify(f.geometry, 0.05);
+      return { name: f.properties.name, geometry, display: geometry, bounds: d3.geoBounds(geometry),
+        areaKm2: d3.geoArea(geometry) * EARTH_KM * EARTH_KM };
+    });
+    STATE_SHAPES = STATES.map(s => US_FEATURES.find(f => f.name === s.name) || null);
+    if (STATE_SHAPES.some(x => !x)) { console.warn('Missing state shapes'); US_FEATURES = []; STATE_SHAPES = []; }
+  }
+  const usReady = () => STATE_SHAPES.length > 0;
+
   function whatIsAt(lon, lat) {
+    if (isUS()) { // states (and DC), then other countries; the world atlas's US outline counts as water
+      for (const f of US_FEATURES) {
+        if (shapeContains(f, lon, lat)) {
+          const idx = STATES.findIndex(s => s.name === f.name);
+          return idx >= 0 ? { name: f.name, idx } : { name: US_DISPLAY[f.name] || f.name, feature: f };
+        }
+      }
+      for (const f of ALL_FEATURES) {
+        if (f.name === 'United States of America') continue;
+        if (inBounds(lon, lat, f.bounds) && d3.geoContains(f.geometry, [lon, lat])) return { name: ATLAS_DISPLAY[f.name] || f.name, feature: f };
+      }
+      return null;
+    }
     // Prefer target countries (handles aliases) before raw atlas features
     for (let i = 0; i < COUNTRIES.length; i++) {
       if (TARGET_SHAPES[i] && shapeContains(TARGET_SHAPES[i], lon, lat)) return { name: COUNTRIES[i].name, idx: i };
@@ -927,12 +991,14 @@
   const STORE_KEY    = 'maptapstreaks_v1';
   const VISITED_KEY  = 'maptapstreaks_visited';
   const SETTINGS_KEY = 'maptapstreaks_settings';
-  // Hard mode runs have their own history, progress and posted flag, so a day
-  // can have one normal run and one hard run.
+  // Hard mode and US states runs have their own history, progress and posted flag,
+  // so a day can have one run of each mode.
   const HARD_STORE_KEY = 'maptapstreaks_hard_v1';
-  const storeKey     = blackout => blackout ? HARD_STORE_KEY : STORE_KEY;
-  const progressKey  = (d, blackout) => blackout ? `maptapstreaks_hard_progress_${d}` : `maptapstreaks_progress_${d}`;
-  const postedKey    = (d, blackout) => blackout ? `maptapstreaks_hard_posted_${d}` : `maptapstreaks_posted_v2_${d}`;
+  const US_STORE_KEY   = 'maptapstreaks_us_v1';
+  const MODES = ['normal', 'hard', 'us'];
+  const storeKey     = m => m === 'hard' ? HARD_STORE_KEY : m === 'us' ? US_STORE_KEY : STORE_KEY;
+  const progressKey  = (d, m) => m === 'hard' ? `maptapstreaks_hard_progress_${d}` : m === 'us' ? `maptapstreaks_us_progress_${d}` : `maptapstreaks_progress_${d}`;
+  const postedKey    = (d, m) => m === 'hard' ? `maptapstreaks_hard_posted_${d}` : m === 'us' ? `maptapstreaks_us_posted_${d}` : `maptapstreaks_posted_v2_${d}`;
   const EXPERT_INTRO_KEY = 'maptapstreaks_hard_intro_seen'; // key predates the rename
 
   function lsGet(k, fallback) {
@@ -944,26 +1010,26 @@
   }
   function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
 
-  function loadHistory(blackout = false) { return lsGet(storeKey(blackout), []); }
-  function todayEntry(blackout) {
-    return TEST_MODE ? null : loadHistory(blackout).find(e => e.dayIndex === getDayIndex()) || null;
+  function loadHistory(m = 'normal') { return lsGet(storeKey(m), []); }
+  function todayEntry(m) {
+    return TEST_MODE ? null : loadHistory(m).find(e => e.dayIndex === getDayIndex()) || null;
   }
 
   // For a few hours on Dec 12, hard runs were saved in the normal history. Move them over.
   function migrateHardRuns() {
-    const h = loadHistory(false), moved = h.filter(e => e.blackout);
+    const h = loadHistory('normal'), moved = h.filter(e => e.blackout);
     const d = getDayIndex();
     if (moved.length) {
       lsSet(STORE_KEY, h.filter(e => !e.blackout));
-      const hh = loadHistory(true);
+      const hh = loadHistory('hard');
       moved.forEach(e => { if (!hh.some(x => x.dayIndex === e.dayIndex)) hh.unshift(e); });
       lsSet(HARD_STORE_KEY, hh);
-      if (moved.some(e => e.dayIndex === d) && lsGet(postedKey(d, false), false)) {
-        lsSet(postedKey(d, true), true); lsDel(postedKey(d, false));
+      if (moved.some(e => e.dayIndex === d) && lsGet(postedKey(d, 'normal'), false)) {
+        lsSet(postedKey(d, 'hard'), true); lsDel(postedKey(d, 'normal'));
       }
     }
-    const p = lsGet(progressKey(d, false), null);
-    if (p && p.blackout) { lsSet(progressKey(d, true), p); lsDel(progressKey(d, false)); }
+    const p = lsGet(progressKey(d, 'normal'), null);
+    if (p && p.blackout) { lsSet(progressKey(d, 'hard'), p); lsDel(progressKey(d, 'normal')); }
   }
 
   // Runs played under the old one-miss rules on or after the switch day are
@@ -976,14 +1042,14 @@
 
   function saveResult(entry) {
     if (TEST_MODE) return;
-    const h = loadHistory(entry.blackout);
+    const m = entryMode(entry), h = loadHistory(m);
     const i = h.findIndex(e => e.dayIndex === entry.dayIndex);
     if (i >= 0) h[i] = entry; else h.unshift(entry);
-    lsSet(storeKey(entry.blackout), h.slice(0, 365));
+    lsSet(storeKey(m), h.slice(0, 365));
   }
 
-  function computeDayStreak(dayIndex) { // days you played either mode
-    const days = new Set(loadHistory(false).concat(loadHistory(true)).map(e => e.dayIndex));
+  function computeDayStreak(dayIndex) { // days you played any mode
+    const days = new Set(MODES.flatMap(m => loadHistory(m)).map(e => e.dayIndex));
     let streak = 0;
     for (let d = dayIndex; days.has(d); d--) streak++;
     return streak;
@@ -1125,7 +1191,7 @@
       if (a) { a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open'); }
     });
     map.touchZoomRotate.disableRotation();
-    addEventListener('resize', () => map.setMinZoom(minZoomForViewport()));
+    addEventListener('resize', () => { if (!usLocked) map.setMinZoom(minZoomForViewport()); });
     map.keyboard.disableRotation();
     return new Promise(res => map.on('load', res));
   }
@@ -1186,6 +1252,32 @@
   function containerPoint(e) {
     const r = map.getCanvasContainer().getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  // US states mode: keep the globe on the lower 48 (pan a little, zoom in freely)
+  let usLocked = false;
+  function setRegion(us, bottomPad = 0, instant = false) {
+    const padding = { top: 56, bottom: bottomPad, left: 0, right: 0 };
+    if (us) {
+      stopSpin();
+      map.setMaxBounds(null);
+      const prev = map.getPadding();
+      map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+      const cam = map.cameraForBounds(US_BOUNDS, { padding: { top: 64, bottom: bottomPad + 12, left: 16, right: 16 } });
+      map.setPadding(prev);
+      usLocked = true;
+      map.easeTo({ center: [-96, 37.6], zoom: cam.zoom, padding, duration: instant ? 0 : 1200 });
+      map.once('moveend', () => {
+        if (!usLocked) return;
+        map.setMinZoom(Math.max(0, cam.zoom - 0.6));
+        map.setMaxBounds(US_MAX_BOUNDS);
+      });
+    } else if (usLocked) {
+      usLocked = false;
+      map.setMaxBounds(null);
+      map.setMinZoom(minZoomForViewport());
+      map.easeTo({ center: [12, 22], zoom: fitZoom(innerHeight - bottomPad - 60), padding, duration: instant ? 0 : 1200 });
+    }
   }
 
   // Slow spin on the start screen
@@ -1351,33 +1443,35 @@
   function currentTarget() { return game.seq[game.rounds.length]; }
   function foundCount() { return game.rounds.filter(r => r.mi === 0).length; }
   function milesUsed() { return game.rounds.reduce((t, r) => t + r.mi, 0); }
-  function milesLeft() { return Math.max(0, MILE_BUDGET - milesUsed()); }
+  function milesLeft() { return Math.max(0, budgetFor(game.mode) - milesUsed()); }
 
   function saveProgress() {
     if (TEST_MODE) return;
-    lsSet(progressKey(game.dayIndex, game.blackout), { rounds: game.rounds, expert: game.expert, blackout: game.blackout });
+    lsSet(progressKey(game.dayIndex, game.mode), { rounds: game.rounds, expert: game.expert, blackout: game.blackout, us: game.us });
   }
 
-  function newGame(blackout = false) {
+  function newGame(mode = 'normal') {
     const dayIndex = getDayIndex();
-    blackout = !!(blackout && CONTINENTS);
+    if ((mode === 'hard' && !CONTINENTS) || (mode === 'us' && !usReady())) mode = 'normal';
+    const blackout = mode === 'hard', us = mode === 'us';
     // Hard mode gets its own order, so playing the normal game first doesn't give it away
     const seed = TEST_MODE ? Math.floor(Math.random() * 2 ** 31)
-      : (SEED_BASE ^ (dayIndex * 2654435761) ^ (blackout ? 0x2545F491 : 0)) >>> 0;
-    const seq = buildSequence(seed).filter(i => TARGET_SHAPES[i]);
-    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], expert: false, blackout, free: null, accepting: false, over: false, lastMiss: false };
+      : (SEED_BASE ^ (dayIndex * 2654435761) ^ (blackout ? 0x2545F491 : us ? 0x1F123BB5 : 0)) >>> 0;
+    const shapes = us ? STATE_SHAPES : TARGET_SHAPES;
+    const seq = buildSequence(seed, us ? STATES : COUNTRIES).filter(i => shapes[i]);
+    game = { dayIndex, puzzleNum: dayIndex + 1, seq, rounds: [], mode, expert: false, blackout, us, free: null, accepting: false, over: false, lastMiss: false };
     // Resume an in-progress run (refreshing doesn't give you a fresh try)
-    const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex, blackout), null);
+    const prog = TEST_MODE ? null : lsGet(progressKey(dayIndex, mode), null);
     if (prog && Array.isArray(prog.rounds)) game.rounds = prog.rounds.slice(0, seq.length);
     else if (prog && Array.isArray(prog.found)) game.rounds = prog.found.slice(0, seq.length).map(i => ({ i, mi: 0, tapped: null }));
-    if (prog && (prog.expert || prog.hard) && !blackout) game.expert = true; // hard mode never skips
+    if (prog && (prog.expert || prog.hard) && mode === 'normal') game.expert = true; // only the normal game skips
     return game;
   }
 
   function fmtMi(mi) { return `${Math.round(mi).toLocaleString('en-US')} mi`; }
 
   function updateMiles(animate) {
-    const left = milesLeft(), frac = left / MILE_BUDGET;
+    const left = milesLeft(), frac = left / budgetFor(game.mode);
     const fill = $('miles-fill');
     fill.style.width = (frac * 100) + '%';
     fill.classList.toggle('mid', frac <= 0.5 && frac > 0.2);
@@ -1393,7 +1487,7 @@
     if (!game.expert) return names;
     if (!game.free) game.free = masteredSet(game.dayIndex);
     while (game.rounds.length < game.seq.length) {
-      const i = currentTarget(), c = COUNTRIES[i];
+      const i = currentTarget(), c = TL()[i];
       if (c.tier !== 'E' && !game.free.has(c.name)) break;
       game.rounds.push({ i, mi: 0, tapped: null, free: true });
       names.push(c.name);
@@ -1411,7 +1505,7 @@
       retrigger(note, 'show');
     } else note.classList.remove('show');
     if (game.rounds.length >= game.seq.length) { game.accepting = false; finishGame(true); return; }
-    const c = COUNTRIES[currentTarget()];
+    const c = TL()[currentTarget()];
     const el = $('prompt-country');
     el.textContent = c.name;
     retrigger(el, 'pop');
@@ -1432,20 +1526,23 @@
   }
 
   function startPlaying() {
-    if (!game.rounds.length) { game.expert = !game.blackout && expertUnlocked() && settings.expert; game.free = null; }
+    if (!game.rounds.length) { game.expert = game.mode === 'normal' && expertUnlocked() && settings.expert; game.free = null; }
     stopSpin();
     clearMissReveal();
     clearFlash();
     setState('playing');
     showPrompt();
-    padForCard($('prompt'));
+    const cardH = $('prompt').getBoundingClientRect().height + 16;
+    if (game.us) setRegion(true, cardH);
+    else if (usLocked) setRegion(false, cardH);
+    else padForCard($('prompt'));
   }
 
   function submitGuess(ll) {
     if (!game.accepting) return;
     game.accepting = false;
     const targetIdx = currentTarget();
-    const shape = TARGET_SHAPES[targetIdx];
+    const shape = TS()[targetIdx];
     const near = nearestOn(shape, ll.lng, ll.lat);
     const d = near.km;
     const hit = d > 0 ? whatIsAt(ll.lng, ll.lat) : null;
@@ -1466,7 +1563,7 @@
       // Always cost at least 1 mile so a miss never reads as "0 mi off"
       const mi = Math.max(1, Math.round(d * KM_TO_MI));
       game.rounds.push({ i: targetIdx, mi, tapped: hit ? hit.name : null });
-      game.over = milesUsed() >= MILE_BUDGET || game.rounds.length >= game.seq.length;
+      game.over = milesUsed() >= budgetFor(game.mode) || game.rounds.length >= game.seq.length;
       game.lastMiss = true;
       saveProgress();
       showMiss(ll, hit, targetIdx, mi, near.pt);
@@ -1474,11 +1571,11 @@
   }
 
   function showMiss(ll, hit, targetIdx, mi, nearPt) {
-    const target = COUNTRIES[targetIdx];
-    const shape = TARGET_SHAPES[targetIdx];
+    const target = TL()[targetIdx];
+    const shape = TS()[targetIdx];
     const feats = [];
     if (hit) {
-      const g = hit.idx !== undefined ? TARGET_SHAPES[hit.idx].display : hit.feature.display;
+      const g = hit.idx !== undefined ? TS()[hit.idx].display : hit.feature.display;
       feats.push({ type: 'Feature', geometry: g, properties: { color: '#ffffff', fillOpacity: 0.08, width: 1.5, lineOpacity: 0.6 } });
     }
     feats.push({ type: 'Feature', geometry: shape.display, properties: { color: '#ff5a5a', fillOpacity: 0.35, width: 2.5, lineOpacity: 1 } });
@@ -1494,11 +1591,12 @@
       targetRing = new maplibregl.Marker({ element: el }).setLngLat(d3.geoCentroid(shape.geometry)).addTo(map);
     }
 
-    const tappedTxt = hit ? `That was <strong>${escapeHtml(hit.name)}</strong>.` : `That was the <strong>ocean</strong>.`;
-    const after = game.over && milesUsed() >= MILE_BUDGET ? ' <strong>Out of miles!</strong>' : '';
+    const tappedTxt = hit ? `That was <strong>${escapeHtml(hit.name)}</strong>.` : game.us ? `That was <strong>water</strong>.` : `That was the <strong>ocean</strong>.`;
+    const after = game.over && milesUsed() >= budgetFor(game.mode) ? ' <strong>Out of miles!</strong>' : '';
     $('miss-msg').innerHTML = `❌ ${tappedTxt} <strong>${escapeHtml(target.name)}</strong> is in red — <strong>${fmtMi(mi)}</strong> off.${after}`;
     $('prompt-label-text').textContent = game.over ? 'Run over' : `Missed · #${game.rounds.length}`;
     $('btn-next').style.display = game.over ? 'none' : '';
+    $('btn-next').textContent = game.us ? 'Next state' : 'Next country';
     $('btn-see-results').style.display = game.over ? '' : 'none';
     retrigger($('prompt'), 'flash-bad');
     updateMiles(true);
@@ -1560,22 +1658,23 @@
       dayIndex: game.dayIndex,
       puzzleNum: game.puzzleNum,
       score: foundCount(),
-      grid: game.rounds.map(r => r.mi === 0 ? COUNTRIES[r.i].tier : 'X').join(''),
-      rounds: game.rounds.map(r => ({ name: COUNTRIES[r.i].name, tier: COUNTRIES[r.i].tier, mi: r.mi, tapped: r.tapped })),
+      grid: game.rounds.map(r => r.mi === 0 ? TL()[r.i].tier : 'X').join(''),
+      rounds: game.rounds.map(r => ({ name: TL()[r.i].name, tier: TL()[r.i].tier, mi: r.mi, tapped: r.tapped })),
       milesUsed: milesUsed(),
       perfect: !!perfect,
     };
     if (game.blackout) entry.blackout = true;
+    if (game.us) { entry.us = true; entry.total = game.seq.length; }
     if (game.expert) {
       entry.expert = true;
       entry.rounds.forEach((r, k) => { if (game.rounds[k].free) r.free = true; });
     }
-    entry.unlockedExpert = !game.blackout && entry.score >= EXPERT_UNLOCK && bestScore(game.dayIndex) < EXPERT_UNLOCK;
+    entry.unlockedExpert = game.mode === 'normal' && entry.score >= EXPERT_UNLOCK && bestScore(game.dayIndex) < EXPERT_UNLOCK;
     game._entry = entry; // test mode doesn't save, so "See results" reads it from here
     game.over = true;
     saveResult(entry);
-    lsDel(progressKey(game.dayIndex, game.blackout));
-    game.posting = postScore(game.dayIndex, entry.score, game.blackout);
+    lsDel(progressKey(game.dayIndex, game.mode));
+    game.posting = postScore(game.dayIndex, entry.score, game.mode);
     setMask([]);
     if (!deferShow) showResults(entry);
   }
@@ -1610,6 +1709,7 @@
     const tags = [];
     if (e.expert || e.hard) tags.push('⚡ Expert');
     if (e.blackout) tags.push('🌑 Hard');
+    if (e.us) tags.push('🇺🇸 US');
     return tags;
   }
 
@@ -1626,11 +1726,12 @@
   }
 
   function buildShareText(entry) {
-    const head = TEST_MODE ? '🌍 Map Tap Streaks (practice)' : `🌍 Map Tap Streaks #${entry.puzzleNum}`;
     const e = normEntry(entry);
-    const tags = modeTags(e);
+    const head = e.us ? (TEST_MODE ? '🇺🇸 Map Tap Streaks: US States (practice)' : `🇺🇸 Map Tap Streaks: US States #${entry.puzzleNum}`)
+      : TEST_MODE ? '🌍 Map Tap Streaks (practice)' : `🌍 Map Tap Streaks #${entry.puzzleNum}`;
+    const tags = modeTags(e).filter(t => !t.includes('US')); // the US header says it already
     const skipped = e.rounds.filter(r => r.free).length;
-    const score = (e.perfect ? `🏆 Perfect run: ${e.score}!` : `🎯 Found: ${e.score}`)
+    const score = (e.perfect ? `🏆 Perfect run: ${e.score}!` : `🎯 Found: ${e.score}${e.us ? '/' + (e.total || STATES.length) : ''}`)
       + (tags.length ? ` · ${tags.join(' · ')}` : '')
       + (skipped ? ` (${FREE_EMOJI} ${skipped} skipped)` : '');
     // Distances only, no country names, so the share doesn't spoil today's sequence
@@ -1672,19 +1773,32 @@
     [60, 'Legendary.'],
   ];
 
+  const US_SUBS = [
+    [0,  "Rough start. It's a big country."],
+    [1,  'On the board!'],
+    [8,  'Warming up.'],
+    [16, 'Solid run.'],
+    [26, 'Road-trip veteran.'],
+    [36, 'Civics teacher energy.'],
+    [44, 'You could draw the map from memory.'],
+  ];
+
   function showResults(raw) {
     const entry = normEntry(raw);
-    const hard = !!entry.blackout;
-    $('res-label').textContent = (TEST_MODE ? 'Practice' : `Puzzle #${entry.puzzleNum}`) + (hard ? ' · 🌑 hard mode' : '') + ' · countries found';
+    const mode = entryMode(entry), hard = mode === 'hard', us = mode === 'us';
+    if (usLocked !== us) setRegion(us, 0);
+    $('res-label').textContent = (TEST_MODE ? 'Practice' : `Puzzle #${entry.puzzleNum}`)
+      + (hard ? ' · 🌑 hard mode' : us ? ' · 🇺🇸 US states' : '') + (us ? ' · states found' : ' · countries found');
     $('res-score').textContent = entry.score;
     let sub = SUBS[0][1];
-    SUBS.forEach(([n, s]) => { if (entry.score >= n) sub = s; });
+    (us ? US_SUBS : SUBS).forEach(([n, s]) => { if (entry.score >= n) sub = s; });
     const misses = entry.rounds.filter(r => r.mi > 0);
     const nFree = entry.rounds.filter(r => r.free).length;
-    $('res-sub').textContent = (entry.perfect && !misses.length ? 'You found every single country. Wow.'
+    $('res-sub').textContent = (entry.perfect && !misses.length ? `You found every single ${us ? 'state' : 'country'}. Wow.`
       : misses.length ? `${sub} Misses: ${missList(misses)}.` : sub)
       + (entry.expert || entry.hard ? ` ⚡ Expert mode: ${FREE_EMOJI} ${nFree} skipped.` : '')
-      + (entry.blackout ? ' 🌑 Hard mode.' : '');
+      + (entry.blackout ? ' 🌑 Hard mode.' : '')
+      + (us ? ` 🇺🇸 ${entry.score} of ${entry.total || STATES.length} states.` : '');
     const unlocked = entry.unlockedExpert || entry.unlockedHard; // older name
     $('res-unlock').style.display = unlocked ? '' : 'none';
     if (unlocked && game && raw === game._entry && !game.celebrated) { // just finished, not a reload
@@ -1706,10 +1820,12 @@
       list.appendChild(chip);
     });
 
-    const hist = loadHistory(hard);
+    const hist = loadHistory(mode);
     const scores = hist.map(e => e.score);
-    $('stats-title').textContent = hard ? 'Your stats · hard mode' : 'Your stats';
-    $('community-title').textContent = hard ? 'Everyone today · hard mode' : 'Everyone today';
+    const suffix = hard ? ' · hard mode' : us ? ' · US states' : '';
+    $('stats-title').textContent = 'Your stats' + suffix;
+    $('community-title').textContent = 'Everyone today' + suffix;
+    $('found-title').textContent = us ? 'States' : 'Countries';
     $('st-played').textContent = scores.length;
     $('st-best').textContent = scores.length ? Math.max(...scores) : 0;
     $('st-avg').textContent = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
@@ -1721,37 +1837,50 @@
     $('next-in').style.display = TEST_MODE ? 'none' : '';
     const mine = game && game._entry === raw; // the run you just finished (not one loaded from history)
     $('btn-view-map').style.display = mine && game.lastMiss ? '' : 'none';
-    showOtherMode(hard, raw);
+    showOtherModes(mode);
 
-    loadCommunityStats(entry.dayIndex, entry.score, mine ? game.posting : null, hard);
+    loadCommunityStats(entry.dayIndex, entry.score, mine ? game.posting : null, mode);
     setState('result');
   }
 
-  // Under the results: play (or resume, or view) today's other mode
-  function showOtherMode(hard, raw) {
-    const other = !hard, wrap = $('res-other'), btn = $('btn-other'), note = $('other-note');
-    if (other && !CONTINENTS) { wrap.style.display = 'none'; return; }
-    wrap.style.display = '';
-    const done = todayEntry(other);
-    const prog = TEST_MODE ? null : lsGet(progressKey(getDayIndex(), other), null);
-    const name = other ? '🌑 hard mode' : 'the normal game';
-    note.textContent = '';
-    if (done) {
-      btn.textContent = other ? 'View 🌑 hard mode result' : 'View normal game result';
-      btn.onclick = () => showResults(done);
-      return;
-    }
-    if (prog && prog.rounds && prog.rounds.length) {
-      const found = prog.rounds.filter(r => r.mi === 0).length;
-      const left = Math.max(0, MILE_BUDGET - prog.rounds.reduce((t, r) => t + r.mi, 0));
-      btn.textContent = `Resume ${name} (${found} found · ${fmtMi(left)} left)`;
-    } else if (other) {
-      btn.innerHTML = '🌑 Play hard mode <span class="new-badge">New</span>';
-      note.textContent = 'The continent each country is on goes dark, so you have to find it from the rest of the map.';
-    } else {
-      btn.textContent = expertUnlocked() && settings.expert ? 'Play the normal game · ⚡ Expert' : 'Play the normal game';
-    }
-    btn.onclick = () => { newGame(other); startPlaying(); };
+  // Under the results: play (or resume, or view) today's other modes
+  const MODE_INFO = {
+    normal: { name: 'the normal game', view: 'View normal game result' },
+    hard: { name: '🌑 hard mode', view: 'View 🌑 hard mode result', play: '🌑 Play hard mode',
+      note: 'The continent each country is on goes dark, so you have to find it from the rest of the map.' },
+    us: { name: '🇺🇸 US states', view: 'View 🇺🇸 US states result', play: '🇺🇸 Play US states',
+      note: `The lower 48 states on a borderless map, with ${US_MILE_BUDGET} miles to spare.` },
+  };
+  const modeAvailable = m => m === 'hard' ? !!CONTINENTS : m === 'us' ? usReady() : true;
+  function modeProgress(m) {
+    const p = TEST_MODE ? null : lsGet(progressKey(getDayIndex(), m), null);
+    if (!p || !p.rounds || !p.rounds.length) return null;
+    return { expert: !!(p.expert || p.hard), found: p.rounds.filter(r => r.mi === 0).length,
+      left: Math.max(0, budgetFor(m) - p.rounds.reduce((t, r) => t + r.mi, 0)) };
+  }
+  function showOtherModes(mode) {
+    const wrap = $('res-other');
+    wrap.innerHTML = '';
+    MODES.filter(m => m !== mode && modeAvailable(m)).forEach(m => {
+      const info = MODE_INFO[m], done = todayEntry(m), prog = modeProgress(m);
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-secondary btn-block';
+      const note = document.createElement('div');
+      note.className = 'start-note';
+      if (done) {
+        btn.textContent = info.view;
+        btn.onclick = () => showResults(done);
+      } else {
+        if (prog) btn.textContent = `Resume ${info.name} (${prog.found} found · ${fmtMi(prog.left)} left)`;
+        else if (m === 'normal') btn.textContent = expertUnlocked() && settings.expert ? 'Play the normal game · ⚡ Expert' : 'Play the normal game';
+        else { btn.innerHTML = `${info.play} <span class="new-badge">New</span>`; note.textContent = info.note; }
+        btn.onclick = () => { newGame(m); startPlaying(); };
+      }
+      const item = document.createElement('div');
+      item.className = 'res-other-item';
+      item.append(btn, note);
+      wrap.appendChild(item);
+    });
   }
 
   // Celebration when a run unlocks expert mode
@@ -1815,8 +1944,9 @@
   }
 
   function renderHistory() {
-    const hist = loadHistory(false).concat(loadHistory(true))
-      .sort((a, b) => b.dayIndex - a.dayIndex || !!a.blackout - !!b.blackout);
+    const order = { normal: 0, hard: 1, us: 2 };
+    const hist = MODES.flatMap(m => loadHistory(m))
+      .sort((a, b) => b.dayIndex - a.dayIndex || order[entryMode(a)] - order[entryMode(b)]);
     const el = $('hist-list');
     el.innerHTML = '';
     if (!hist.length) {
@@ -1844,9 +1974,16 @@
     { label: '10–19', test: n => n >= 10 && n <= 19 },
     { label: '20+',   test: n => n >= 20 },
   ];
+  const US_BUCKETS = [
+    { label: '0–9',   test: n => n <= 9 },
+    { label: '10–19', test: n => n >= 10 && n <= 19 },
+    { label: '20–29', test: n => n >= 20 && n <= 29 },
+    { label: '30–39', test: n => n >= 30 && n <= 39 },
+    { label: '40+',   test: n => n >= 40 },
+  ];
 
-  function postScore(dayIndex, score, blackout) {
-    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex, blackout), false)) return Promise.resolve();
+  function postScore(dayIndex, score, mode) {
+    if (!SUPABASE_URL || TEST_MODE || lsGet(postedKey(dayIndex, mode), false)) return Promise.resolve();
     return fetch(`${SUPABASE_URL}/rest/v1/scores`, {
       method: 'POST',
       headers: {
@@ -1855,17 +1992,17 @@
         'Authorization': `Bearer ${SUPABASE_KEY}`,
         'Prefer': 'return=minimal'
       },
-      body: JSON.stringify({ day_index: dayIndex + statsOffset(blackout), grade: String(score) })
-    }).then(r => { if (r.ok) lsSet(postedKey(dayIndex, blackout), true); }).catch(() => {});
+      body: JSON.stringify({ day_index: dayIndex + statsOffset(mode), grade: String(score) })
+    }).then(r => { if (r.ok) lsSet(postedKey(dayIndex, mode), true); }).catch(() => {});
   }
 
-  async function loadCommunityStats(dayIndex, myScore, posting, blackout) {
+  async function loadCommunityStats(dayIndex, myScore, posting, mode) {
     const wrap = $('community');
     if (!SUPABASE_URL || TEST_MODE) { wrap.style.display = 'none'; return; }
     try {
       await posting; // so today's fetch includes your own row
       const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex + statsOffset(blackout)}&select=grade`,
+        `${SUPABASE_URL}/rest/v1/scores?day_index=eq.${dayIndex + statsOffset(mode)}&select=grade`,
         { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
       );
       if (!res.ok) throw new Error(res.status);
@@ -1873,7 +2010,7 @@
       if (!scores.length) { wrap.style.display = 'none'; return; }
       const chart = $('community-chart');
       chart.innerHTML = '';
-      BUCKETS.forEach(b => {
+      (mode === 'us' ? US_BUCKETS : BUCKETS).forEach(b => {
         const n = scores.filter(b.test).length;
         const pct = Math.round(n / scores.length * 100);
         const row = document.createElement('div');
@@ -1885,7 +2022,7 @@
       });
       // Compare against everyone else: drop your own row, so the top score beats 100%
       const others = scores.slice();
-      if (lsGet(postedKey(dayIndex, blackout), false)) {
+      if (lsGet(postedKey(dayIndex, mode), false)) {
         const mine = others.indexOf(myScore);
         if (mine >= 0) others.splice(mine, 1);
       }
@@ -1907,14 +2044,8 @@
   function updateStartButtons() {
     if (!game) return;
     const d = getDayIndex();
-    const prog = blackout => {
-      const p = TEST_MODE ? null : lsGet(progressKey(d, blackout), null);
-      if (!p || !p.rounds || !p.rounds.length) return null;
-      return { expert: !!(p.expert || p.hard), found: p.rounds.filter(r => r.mi === 0).length,
-        left: Math.max(0, MILE_BUDGET - p.rounds.reduce((t, r) => t + r.mi, 0)) };
-    };
     // Normal game
-    const pn = prog(false), normalDone = !!todayEntry(false);
+    const pn = modeProgress('normal'), normalDone = !!todayEntry('normal');
     const expertOn = pn ? pn.expert : expertUnlocked() && settings.expert;
     $('btn-start').style.display = normalDone ? 'none' : '';
     $('btn-start').textContent = pn ? `Resume (${pn.found} found · ${fmtMi(pn.left)} left)`
@@ -1922,16 +2053,23 @@
     $('start-expert-note').innerHTML = expertOn && !pn && !normalDone
       ? 'The normal game in <strong>expert mode</strong>: easy and mastered countries are skipped. Change it in ⚙ Settings.' : '';
     // Hard mode
-    const ph = prog(true);
-    $('start-hard').style.display = todayEntry(true) || !CONTINENTS ? 'none' : '';
+    const ph = modeProgress('hard');
+    $('start-hard').style.display = todayEntry('hard') || !CONTINENTS ? 'none' : '';
     $('btn-start-hard').innerHTML = ph ? `🌑 Resume hard mode (${ph.found} found · ${fmtMi(ph.left)} left)`
       : '🌑 Play hard mode <span class="new-badge">New</span>';
+    // US states
+    const pu = modeProgress('us');
+    $('start-us').style.display = todayEntry('us') || !usReady() ? 'none' : '';
+    $('btn-start-us').innerHTML = pu ? `🇺🇸 Resume US states (${pu.found} found · ${fmtMi(pu.left)} left)`
+      : '🇺🇸 Play US states <span class="new-badge">New</span>';
   }
 
   function showStart() {
+    $('start-us-note').textContent = MODE_INFO.us.note;
     $('start-sub').textContent = TEST_MODE ? 'Practice mode' : `Daily puzzle #${game.puzzleNum}`;
     updateStartButtons();
     applyExpert();
+    setRegion(false, 0, true);
     setState('start');
     // Players who've hit 30 (now or before this shipped) get told about expert mode once
     if (!TEST_MODE && expertUnlocked() && !lsGet(EXPERT_INTRO_KEY, false) && !$('modal-help').classList.contains('open')) {
@@ -1965,13 +2103,14 @@
     $('settings-expert-cb').addEventListener('change', e => setExpert(e.target.checked));
     $('btn-expert-on').onclick = () => { setExpert(true); closeModal('modal-expert'); };
 
-    $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); newGame(false); startPlaying(); };
-    $('btn-start-hard').onclick = () => { lsSet(VISITED_KEY, true); newGame(true); startPlaying(); };
+    $('btn-start').onclick = () => { lsSet(VISITED_KEY, true); newGame('normal'); startPlaying(); };
+    $('btn-start-hard').onclick = () => { lsSet(VISITED_KEY, true); newGame('hard'); startPlaying(); };
+    $('btn-start-us').onclick = () => { lsSet(VISITED_KEY, true); newGame('us'); startPlaying(); };
     $('btn-see-results').onclick = () => showResults(game._entry);
     $('btn-next').onclick = nextAfterMiss;
     $('btn-view-map').onclick = () => setState('map');
     $('btn-back-results').onclick = () => setState('result');
-    $('btn-play-again').onclick = () => { newGame(game.blackout); startPlaying(); };
+    $('btn-play-again').onclick = () => { newGame(game.mode); startPlaying(); };
 
     applyMode();
     tickCountdown();
@@ -1990,7 +2129,7 @@
     newGame();
 
     // Normal game done today → its results (with a way into hard mode). Otherwise the start screen.
-    const today = todayEntry(false);
+    const today = todayEntry('normal');
     if (today) { showResults(today); startSpin(); return; }
 
     if (!TEST_MODE && !lsGet(VISITED_KEY, false)) openModal('modal-help');
