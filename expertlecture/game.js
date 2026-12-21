@@ -396,7 +396,7 @@ byId('start').onclick = async () => {
     encoreResult = null;
     byId('clock').textContent = '1:00';
     byId('clock').classList.remove('low');
-    byId('topic').textContent = prompt.text;
+    showSubject(prompt);
     byId('cheer').hidden = true;
     byId('lobby').hidden = true;
     // The curtain opens on the host, who introduces the lecture. Nothing is recorded yet.
@@ -677,7 +677,7 @@ function showResult(entry, fresh = false) {
   byId('bubble').hidden = true;
   byId('cheer').hidden = true;
   byId('retry').hidden = true;
-  byId('topic').textContent = entry.text;
+  showSubject(PROMPTS.find((p) => p.id === entry.promptId) || { text: entry.text });
   byId('results').hidden = false;
   byId('back-today').hidden = entry.dayIndex === today || TEST;
   showTab('results');
@@ -964,6 +964,11 @@ function showLock() {
   statusLine.textContent = history()[today]
     ? 'You’ve given today’s lecture. Come back tomorrow, or play one from the archive.'
     : 'You left today’s lecture partway through, so it’s over. Come back tomorrow, or play one from the archive.';
+}
+// The subject and its instruction line ("Explain how it works", "Teach us everything you know", …).
+function showSubject(card) {
+  byId('topic').textContent = card.text;
+  byId('ask').textContent = card.ask || 'Explain how it works';
 }
 function leaveResults() {
   byId('theatre').classList.remove('finished');
