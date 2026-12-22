@@ -142,13 +142,13 @@ Report, in this order:
   points: how many percentile points it added; negative only for "wrong". The points of all highlights add up to the score.
   note: at most 16 words to the speaker as "you" that teaches something: what was missing, imprecise or wrong, or what made it strong. Don't just restate or praise the quote. E.g. "Right, but you didn't say why the far side bulges too." or "Close: it's the tilt, not the distance, that changes."
 - missed: exactly 3 things the speaker did not say, in the talk or in the Q&A answer, that would have raised the score most, biggest first. If they stated a central misconception, the first one is the correct version. If they said part of an idea, the point is only the part they left out, and it builds on what they said (e.g. "Beyond the two plates you mentioned: India is still pushing into Asia, so the Himalayas keep rising."); never restate as missing something they already said. point is one plain sentence of at most 25 words that states the idea itself, so a reader learns it. gain is about how many percentile points saying it well would have added.
-- substance: before scoring, list the distinct correct ideas the talk conveyed (merge repeats; leave out filler, stories and opinions), each in at most 8 words. Then note in at most 12 words whether it explained how or why it works, or only named things.
-- band: the first band, from the top, that the substance fully earns. Use the whole range: a strong talk belongs in "strong" even though it misses things.
-  specialist (95-99)  The key mechanisms, precise details and the insight an expert would lead with.
-  strong (85-94)      A clear explanation of how and why it works, with many correct specifics and at least one insight beyond the obvious. Most people could not give this talk.
-  mechanism (71-84)   Explains how it works: the core mechanism in plain words, plus several correct specifics.
-  specifics (56-70)   The basic idea plus several correct specifics (causes, consequences, examples), but the how or why is thin or only named.
-  basic (45-55)       What a typical adult manages: the basic idea of what it is, in one to three correct points, with little or no how or why.
+- substance: before scoring, list the distinct correct ideas the talk conveyed (merge repeats; leave out filler, stories and opinions), each in at most 8 words. Then note in at most 12 words how much it explained (how or why) rather than only named things.
+- band: the first band, from the top, that the substance earns. Judge by how much correct, relevant substance the talk delivered: distinct facts, specifics and explanations all count. Explaining how or why adds depth, but for subjects that aren't a process (a place, an event, an animal), a talk packed with correct, relevant facts is a strong talk. Weigh points by the instruction (prompt.ask): when it asks how something works (or forms, flies, is made…), points about that count fully and side facts (brands, sizes, history, trivia) count for little, so a list of trivia stays in the lower bands; when it asks for everything you know, any relevant fact counts. Count only points that show knowledge: the obvious things nearly everyone knows (e.g. that Everest is very tall, cold and dangerous) together make up just the basic idea. Remember what one minute allows: eight or more distinct points that show knowledge is already far beyond what most people could say. Use the whole range: a strong talk belongs at the top even though it misses things.
+  specialist (95-99)  Packed: about twelve or more distinct points that show knowledge, with real depth (how or why, precise details) of the kind an expert would give.
+  strong (85-94)      Rich: about eight or more distinct points that show knowledge, or fewer with clear explanation of how or why. Most people could not give this talk.
+  solid (71-84)       Five to seven points that show knowledge, or the core idea explained clearly in plain words.
+  specifics (56-70)   The basic idea plus two to four points that show knowledge.
+  basic (45-55)       What a typical adult manages: the basic idea, or only things nearly everyone knows.
   vague (30-44)       One vague, partly right idea of what it is.
   association (10-29) A word or a loose association; little correct substance.
   nothing (1-9)       Nothing relevant, or mostly wrong.
@@ -156,7 +156,7 @@ Report, in this order:
 Never give medical or other personal advice.`;
 
 const BANDS: Record<string, [number, number]> = {
-  specialist: [95, 99], strong: [85, 94], mechanism: [71, 84], specifics: [56, 70],
+  specialist: [95, 99], strong: [85, 94], solid: [71, 84], specifics: [56, 70],
   basic: [45, 55], vague: [30, 44], association: [10, 29], nothing: [1, 9],
 };
 const GRADE_SCHEMA = obj({
@@ -166,7 +166,7 @@ const GRADE_SCHEMA = obj({
   },
   missed: { type: "array", items: obj({ point: S, gain: { type: "integer" } }) },
   substance: obj({ ideas: { type: "array", items: S }, explained: S }),
-  band: { type: "string", enum: ["specialist", "strong", "mechanism", "specifics", "basic", "vague", "association", "nothing"] },
+  band: { type: "string", enum: ["specialist", "strong", "solid", "specifics", "basic", "vague", "association", "nothing"] },
   position: { type: "integer" },
 });
 
