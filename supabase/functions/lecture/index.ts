@@ -152,7 +152,7 @@ Report, in this order:
   vague (30-44)       One vague, partly right idea of what it is.
   association (10-29) A word or a loose association; little correct substance.
   nothing (1-9)       Nothing relevant, or mostly wrong.
-- position: where the talk sits inside that band, 1 to 9: 1 only just earns the band, 5 is a typical talk of that band, 9 almost earns the band above. Higher for more correct substance, clearer explanation and fewer mistakes. Use the whole range.
+- position: where the talk sits inside that band, 1 to 100: 1 only just earns the band, 50 is a typical talk of that band, 100 almost earns the band above. Be precise and use any whole number (e.g. 23, 58, 71), not just round ones. Higher for more correct substance, clearer explanation and fewer mistakes. Use the whole range.
 Never give medical or other personal advice.`;
 
 const BANDS: Record<string, [number, number]> = {
@@ -313,7 +313,7 @@ async function grade(body: any) {
   }
   // Three judges grade in parallel and their scores are averaged: one judgement swings up to ~15 points
   // and talks near a band edge pile up on the edge (71 was common), while the average is steadier and
-  // spreads across the range. Each judge picks a band and a position 1-9 inside it (it used to give the
+  // spreads across the range. Each judge picks a band and a position 1-100 inside it (1-9 until Dec 23: three judges agreeing on a slot gave identical scores, e.g. 54) (it used to give the
   // score itself, which often fell outside its own band and got pushed to the edge). The highlights and
   // missed list come from the judge closest to the average.
   const runs = await Promise.allSettled([0, 1, 2].map(() => chat(GRADE_RUBRIC, { prompt, seconds, transcript, qa }, "lecture_grade", GRADE_SCHEMA)));
@@ -321,8 +321,8 @@ async function grade(body: any) {
   if (!judges.length) throw (runs[0] as PromiseRejectedResult).reason;
   for (const j of judges) {
     const [lo, hi] = BANDS[j.band] ?? [45, 55];
-    const pos = Math.max(1, Math.min(9, Math.round(Number(j.position) || 5)));
-    j.score = lo + ((pos - 1) / 8) * (hi - lo);
+    const pos = Math.max(1, Math.min(100, Math.round(Number(j.position) || 50)));
+    j.score = lo + ((pos - 1) / 99) * (hi - lo);
   }
   const mean = judges.reduce((t, j) => t + j.score, 0) / judges.length;
   const g = judges.reduce((best, j) => (Math.abs(j.score - mean) < Math.abs(best.score - mean) ? j : best));
