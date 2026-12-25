@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cousin Christmas Quiz 🎄</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c2233">
+  <meta name="description" content="Three Christmas games for the cousins.">
+  <meta property="og:title" content="Cousin Christmas Quiz 🎄">
+  <meta property="og:description" content="Three games. One shot at each. Bragging rights until next Christmas.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://directional.global/christmas/">
+  <meta property="og:image" content="https://directional.global/christmas/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script defer src="../outrank/ladder.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="geo.js"></script>
+  <script defer src="outrank.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="dir.js"></script>
+</head>
+<body data-view="">
+  <div class="hills" aria-hidden="true">
+    <svg viewBox="0 0 1200 200" preserveAspectRatio="none"><path d="M0 110 Q200 20 430 100 T860 80 T1200 100 V200 H0Z" fill="#2c5468"/><path d="M0 150 Q260 70 560 140 T1200 130 V200 H0Z" fill="#e6f0f5"/></svg>
+  </div>
+  <button id="santa" aria-label="Santa's sleigh"><span>🦌🦌🦌🛷🎅</span></button>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header>
+    <div id="bulbs" aria-hidden="true"></div>
+    <div class="bar">
+      <button id="btn-back" class="round" hidden aria-label="Back to all games">←</button>
+      <span class="grow"></span>
+      <button id="chip" hidden title="Switch player"></button>
+      <button id="btn-mute" class="round"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view" data-v="who">
+      <h1>Cousin Christmas Quiz</h1>
+      <p class="lead">Who's playing?</p>
+      <div id="names"></div>
+      <form id="other-form">
+        <label for="other-name">Not on the list?</label>
+        <div><input id="other-name" maxlength="20" autocomplete="off" placeholder="Your first name"><button class="btn green">Go</button></div>
+      </form>
+    </section>
+
+    <section class="view" data-v="home">
+      <h1 id="hello"></h1>
+      <p class="lead" id="hello-sub"></p>
+      <div id="games"></div>
+      <div class="paper">
+        <h2>Leaderboard</h2>
+        <div id="board"><p class="quiet">Checking the list twice…</p></div>
+        <p class="quiet small">First try at each game counts. Updates by itself.</p>
+        <button class="btn green wide" id="share-all" hidden>Share my score</button>
+      </div>
+    </section>
+
+    <section class="view" data-v="outrank">
+      <div class="status"><span id="or-step"></span><b id="or-pts"></b></div>
+      <h2 class="ask" id="or-q">Who's <em>younger</em>?</h2>
+      <div class="duel" id="or-duel">
+        <button class="pick" id="or-0"><b></b><small></small></button>
+        <button class="pick" id="or-1"><b></b><small></small></button>
+      </div>
+      <div id="or-tree"></div>
+    </section>
+
+    <section class="view" data-v="dir">
+      <div class="status"><span id="dr-step"></span><b id="dr-pts"></b></div>
+      <div id="dr-aim">
+        <div class="paper trip"><div id="dr-from"></div><div id="dr-to"></div></div>
+        <div id="dr-wrap" tabindex="0" role="slider" aria-label="Compass heading" aria-valuemin="0" aria-valuemax="359">
+          <svg id="dr-compass" viewBox="-125 -125 250 250" aria-hidden="true">
+            <defs><pattern id="candy" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#fff"/><rect width="7" height="14" fill="#d6283b"/></pattern>
+              <radialGradient id="glow"><stop offset="0" stop-color="#ff5a5a" stop-opacity=".9"/><stop offset="1" stop-color="#ff5a5a" stop-opacity="0"/></radialGradient></defs>
+            <circle r="98" fill="#fdf6e6"/>
+            <g id="dr-wreath"></g>
+            <g class="nesw"><text y="-68">N</text><text x="74" y="7">E</text><text y="82">S</text><text x="-74" y="7">W</text></g>
+            <g id="dr-needle"><rect x="-5" y="-80" width="10" height="80" rx="5" fill="url(#candy)" stroke="#8f1626" stroke-width="1"/><circle cy="-84" r="20" fill="url(#glow)"/><circle cy="-84" r="8" fill="#e01f36"/><circle cx="-2.5" cy="-87" r="2.2" fill="#fff" opacity=".8"/></g>
+            <circle r="21" fill="#fff" stroke="#d9c7a0" stroke-width="2"/>
+          </svg>
+          <span id="dr-start"></span><span id="dr-goal"></span>
+        </div>
+        <div class="deg" id="dr-deg"></div>
+        <button class="btn red wide" id="dr-lock">Lock it in</button>
+        <p class="lead small">Up is north. Drag the red nose to point the way.</p>
+      </div>
+      <div id="dr-reveal" hidden>
+        <div class="paper">
+          <div class="verdict"><span class="big-em" id="dr-gem"></span><div><h2 id="dr-gname"></h2><p id="dr-gmsg"></p></div><span id="dr-got"></span></div>
+          <div id="dr-map"></div>
+          <p id="dr-facts"></p>
+          <button class="btn red wide" id="dr-next"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-v="result">
+      <div class="paper result">
+        <p class="quiet" id="res-name"></p>
+        <div class="total"><b id="res-score"></b> <span id="res-max"></span></div>
+        <p id="res-line"></p>
+        <button class="btn red wide" id="res-next"></button>
+        <div class="two"><button class="btn ghost" id="res-share">Share</button><button class="btn ghost" id="res-again">Play again for fun</button></div>
+        <div id="res-rows"></div>
+      </div>
+    </section>
+  </main>
+
+  <section id="stage" class="view" data-v="map">
+    <div id="map"></div>
+    <div id="mp-top"><div class="status"><span id="mp-step"></span><b id="mp-pts"></b></div>
+      <h2 id="mp-name"></h2><p id="mp-long"></p><p id="mp-tip"></p></div>
+    <div id="mp-load" hidden></div>
+    <div id="mp-card" class="paper" hidden>
+      <div class="verdict"><span id="mp-got"></span><div><h2 id="mp-off"></h2><p id="mp-line"></p><p class="quiet" id="mp-at"></p></div></div>
+      <button class="btn red wide" id="mp-next"></button>
+    </div>
+  </section>
+
+  <div id="toast" role="status"></div>
+</body>
+</html>
