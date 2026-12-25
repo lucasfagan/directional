@@ -49,18 +49,20 @@ const PLACES = {
   norfolk:    { label: 'Norfolk',                    at: 'Norfolk, VA',            em: '⚓', lat: 36.8508, lon: -76.2859, note: 'overnight stay on the way to Outer Banks' },
   troy:       { label: "Troy, home of Ted's Fish Fry", at: 'Troy, NY',             em: '🐟', lat: 42.7284, lon: -73.6918 },
 };
-// Ten trips. The directions are spread around the compass on purpose.
+// Ten trips, all 200 miles or more, with the directions spread around the compass.
+// Changing these after people have played means a new leaderboard row (GAMES.rows) and TRIPS_V.
+const TRIPS_V = 2;
 const TRIPS = [
-  ['disney', 'stmartin'],
-  ['woodshole', 'mattdeb'],
-  ['obx', 'spy'],
-  ['castaway', 'papanene'],
-  ['bromley', 'sixflags'],
-  ['norfolk', 'wburg'],
-  ['lauries', 'weehawken'],
-  ['troy', 'vermont'],
-  ['mbs', 'sandyhook'],
-  ['oakknoll', 'nyc'],
+  ['vermont', 'papanene'],
+  ['mattdeb', 'troy'],
+  ['sixflags', 'bromley'],
+  ['castaway', 'disney'],
+  ['woodshole', 'oakknoll'],
+  ['obx', 'mbs'],
+  ['weehawken', 'stmartin'],
+  ['spy', 'nyc'],
+  ['sandyhook', 'wburg'],
+  ['norfolk', 'lauries'],
 ];
 
 // Scoring
@@ -69,10 +71,11 @@ const MAP_TIERS = [[30, 4], [75, 3], [150, 2], [300, 1]]; // within this many mi
 const DIR_TIERS = [[5, 5], [14, 4], [24, 3], [34, 2], [44, 1]]; // within this many degrees → points
 const tierPts = (tiers, v) => (tiers.find(([max]) => v <= max) || [0, 0])[1];
 
+// rows: leaderboard row numbers, current one first. Older ones only count until that person plays the new version.
 const GAMES = [
-  { id: 'outrank', n: 1, name: 'Outrank',     em: '🎄', tag: 'Trim the tree from the youngest cousin to the oldest.',   how: `${COUSINS.length - 1} picks, 3 points each`,        max: (COUSINS.length - 1) * PTS_OUTRANK },
-  { id: 'map',     n: 2, name: 'Map Tap',     em: '🎁', tag: 'Drop a present on every cousin college.',                 how: `${COLLEGES.length} colleges, up to 4 points each`, max: COLLEGES.length * 4 },
-  { id: 'dir',     n: 3, name: 'Directional', em: '🧭', tag: 'Point the sleigh from one cousin place to another.',      how: `${TRIPS.length} trips, up to 5 points each`,       max: TRIPS.length * 5 },
+  { id: 'outrank', n: 1, rows: [1], name: 'Outrank',     em: '🎄', tag: 'Trim the tree from the youngest cousin to the oldest.',   how: `${COUSINS.length - 1} picks, 3 points each`,        max: (COUSINS.length - 1) * PTS_OUTRANK },
+  { id: 'map',     n: 2, rows: [2], name: 'Map Tap',     em: '🎁', tag: 'Drop a present on every cousin college.',                 how: `${COLLEGES.length} colleges, up to 4 points each`, max: COLLEGES.length * 4 },
+  { id: 'dir',     n: 3, rows: [4, 3], name: 'Directional', em: '🧭', tag: 'Point the sleigh from one cousin place to another.',      how: `${TRIPS.length} trips, up to 5 points each`,       max: TRIPS.length * 5 },
 ];
 const TOTAL_MAX = GAMES.reduce((t, g) => t + g.max, 0);
 

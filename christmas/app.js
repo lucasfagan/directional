@@ -4,7 +4,7 @@
 const SUPABASE_URL = 'https://qnlzjddurxpfszhitreb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_s0MLm4hC1PUsCwAK4HszUg_lLCQWmau';
 const TEST = new URLSearchParams(location.search).has('test'); // own storage and own scratch leaderboard
-const BOARD = TEST ? 1390000 : 1300000;  // `scores` rows: day_index = BOARD + game number, grade = "Name|points"
+const BOARD = TEST ? 1390000 : 1300000;  // `scores` rows: day_index = BOARD + the game's row number, grade = "Name|points"
 const STORE = TEST ? 'cousinxmas26_test' : 'cousinxmas26';
 const SHARE_URL = 'https://directional.global/christmas/';
 const PLAY = {};
@@ -22,6 +22,10 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch 
 function me() {
   if (!S.players[S.player]) S.players[S.player] = { scores: {}, progress: {} };
   return S.players[S.player];
+}
+if ((S.tripsV || 1) < TRIPS_V) { // Directional got new trips: old answers don't fit them, so everyone gets a fresh try
+  for (const p of Object.values(S.players)) { if (p.scores.dir) p.redo = true; delete p.scores.dir; delete p.progress.dir; }
+  S.tripsV = TRIPS_V; save();
 }
 const myTotal = () => GAMES.reduce((t, g) => t + (me().scores[g.id] ? me().scores[g.id].score : 0), 0);
 const myDone = () => GAMES.filter(g => me().scores[g.id]).length;
@@ -70,7 +74,7 @@ function showHome() {
     const label = s ? 'See results' : p && p.length ? 'Keep going' : 'Play';
     return `<article class="tag ${s ? 'done' : ''}">
       <div class="tag-em" aria-hidden="true">${g.em}</div>
-      <div class="tag-body"><h2>${g.name}</h2><p>${g.tag}</p><p class="how">${g.how}</p></div>
+      <div class="tag-body"><h2>${g.name}</h2><p>${g.id === 'dir' && me().redo ? 'New, longer trips since you last played. Go again!' : g.tag}</p><p class="how">${g.how}</p></div>
       <div class="tag-side">${s ? `<div class="tag-score"><b>${s.score}</b>/${g.max}</div>` : ''}
         <button class="btn ${s ? 'ghost' : g === next ? 'red' : 'green'}" data-game="${g.id}">${label}</button></div>
     </article>`;
@@ -97,7 +101,7 @@ function finishGame(score) {
   const { id, practice, log } = run;
   const res = { score, log: log.slice() };
   if (!practice) {
-    me().scores[id] = res; delete me().progress[id]; save();
+    me().scores[id] = res; delete me().progress[id]; if (id === 'dir') delete me().redo; save();
     flushScores();
   }
   stopGame();
@@ -160,7 +164,7 @@ async function flushScores() { // posts anything not posted yet, so a bad connec
       if (!s || s.posted) continue;
       const r = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
         method: 'POST', headers: { ...HEAD, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ day_index: BOARD + g.n, grade: `${name}|${s.score}` }),
+        body: JSON.stringify({ day_index: BOARD + g.rows[0], grade: `${name}|${s.score}` }),
       });
       if (r.ok) { s.posted = true; save(); }
     }
@@ -170,19 +174,20 @@ async function flushScores() { // posts anything not posted yet, so a bad connec
 async function loadBoard() {
   let rows = null;
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/scores?day_index=in.(${GAMES.map(g => BOARD + g.n)})&select=day_index,grade&order=id.asc&limit=1000`, { headers: HEAD });
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/scores?day_index=in.(${GAMES.flatMap(g => g.rows).map(r => BOARD + r)})&select=day_index,grade&order=id.asc&limit=1000`, { headers: HEAD });
     if (r.ok) rows = await r.json();
   } catch {}
   if (!rows) { $('board').innerHTML = '<p class="quiet">Leaderboard is offline. Your scores are saved on this device.</p>'; return; }
   const by = new Map();
   for (const { day_index, grade } of rows) {
     const cut = String(grade).lastIndexOf('|');
-    const g = GAMES.find(x => x.n === day_index - BOARD), pts = parseInt(String(grade).slice(cut + 1), 10);
+    const row = day_index - BOARD, g = GAMES.find(x => x.rows.includes(row)), pts = parseInt(String(grade).slice(cut + 1), 10);
     if (cut < 1 || !g || !(pts >= 0 && pts <= g.max)) continue;
     const name = grade.slice(0, Math.min(cut, 20));
-    if (!by.has(name)) by.set(name, { name, s: {} });
+    if (!by.has(name)) by.set(name, { name, s: {}, from: {} });
     const e = by.get(name);
-    if (!(g.id in e.s)) e.s[g.id] = pts; // the first try is the one that counts
+    const age = g.rows.indexOf(row); // 0 = current version
+    if (!(g.id in e.s) || age < e.from[g.id]) { e.s[g.id] = pts; e.from[g.id] = age; } // the first try is the one that counts
   }
   const list = [...by.values()].map(e => ({ ...e, total: Object.values(e.s).reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
