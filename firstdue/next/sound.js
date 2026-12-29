@@ -77,6 +77,12 @@ const Sound = (() => {
     stamp() { tone(95, 0, 0.16, 'sine', 0.5, 48); hiss(0, 0.08, 700, 0.8, 0.4, 'lowpass'); hiss(0.2, 0.2, 1800, 0.7, 0.16, 'bandpass', 4200); },
     lane() { hiss(0, 0.1, 700, 0.8, 0.09, 'bandpass', 420); }, turn() { tone(880, 0, 0.05, 'square', 0.05); tone(880, 0.13, 0.05, 'square', 0.05); }, dry() { hiss(0, 0.25, 900, 0.7, 0.12, 'bandpass', 300); },
     douse() { hiss(0, 0.7, 5200, 0.6, 0.26, 'highpass', 2200); tone(700, 0, 0.1, 'triangle', 0.08, 900); },
+    // The firehouse
+    ding(v) { tone(1318, 0, 0.12, 'triangle', 0.17 * v); tone(2637, 0, 0.07, 'sine', 0.09 * v); }, phone() { for (let i = 0; i < 10; i++) tone(i % 2 ? 480 : 440, i * 0.05, 0.06, 'square', 0.045); for (let i = 0; i < 10; i++) tone(i % 2 ? 480 : 440, 0.75 + i * 0.05, 0.06, 'square', 0.045); },
+    slide() { hiss(0, 0.75, 2600, 1.4, 0.16, 'bandpass', 900); }, land() { tone(150, 0, 0.12, 'sine', 0.32, 80); hiss(0, 0.07, 900, 0.8, 0.2); }, ouch() { tone(110, 0, 0.26, 'sine', 0.5, 45); hiss(0, 0.2, 1200, 0.6, 0.35, 'lowpass', 300); tone(620, 0.1, 0.35, 'triangle', 0.1, 240); },
+    grab(n) { tone([0, 523, 659, 784][n] || 523, 0, 0.12, 'square', 0.08); hiss(0, 0.08, 1700, 1, 0.18); }, squeak() { tone(700, 0, 0.09, 'square', 0.08, 1250); tone(1250, 0.1, 0.12, 'square', 0.08, 640); },
+    // The street
+    near() { hiss(0, 0.22, 1500, 1.1, 0.2, 'bandpass', 420); }, quack() { for (const a of [0, 0.16, 0.3]) { tone(430, a, 0.1, 'sawtooth', 0.11, 270); hiss(a, 0.08, 900, 3, 0.08); } }, glass() { for (let i = 0; i < 12; i++) tone(1900 + Math.random() * 3400, i * 0.035 + Math.random() * 0.03, 0.16, 'triangle', 0.09); hiss(0, 0.45, 6500, 0.6, 0.32, 'highpass'); }, splat() { for (let i = 0; i < 5; i++) { hiss(i * 0.05, 0.1, 700, 0.8, 0.26, 'lowpass', 220); tone(170, i * 0.05, 0.08, 'sine', 0.16, 80); } },
     burn() { tone(330, 0, 0.12, 'square', 0.05, 220); },
   };
   return { wake, start, stop, update, sfx, get on() { return on; }, set on(v) { on = v; }, pause() { if (ax && ax.state === 'running') ax.suspend(); }, resume() { if (ax && ax.state !== 'running') ax.resume(); } };

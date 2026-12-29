@@ -1,5 +1,5 @@
-// First Due, next version: the paperwork. Crash and a form lands on the screen: tick what you hit, circle the damage, sign it.
-// The clock keeps running. Paper.open(crash, done) shows one; done(seconds) is called when it's filed.
+// First Due, next version: the paperwork. Crash and a form lands on the screen: tick what you hit, answer the second question
+// (circle the damage, whose fault, initials: it changes with every form), and sign it. The clock keeps running. Paper.open(crash, done) shows one; done(seconds) is called when it's filed.
 
 const Paper = (() => {
   'use strict';
@@ -10,12 +10,14 @@ const Paper = (() => {
     bus: ['Transit Authority', 'Form 88', 'Making a bus late'], garbage: ['Department of Sanitation', 'Form G-2', 'Unplanned rubbish collection'], police: ['Police Department', 'Form 10-50', 'Please explain yourself'],
     train: ['The Railway', 'Form RR-1', 'Engine struck by an engine'], hydrant: ['Water Department', 'Form H2-O', 'Loss of one hydrant'],
     dig: ['Public Works', 'Form W-3', 'Driving through a hole in progress'],
+    glass: ['Guild of Glaziers', 'Form G-1', 'One window, formerly in one piece'], ducks: ['Parks and Wildlife', 'Form D-6', 'Alarming of ducks'], sofa: ['Movers and Haulers', 'Form S-2', 'Sofa delivered to the wrong address'],
+    cart: ['Market Board', 'Form F-5', 'Bruising of fruit'], crates: ['Market Board', 'Form F-7', 'Fruit, now juice'],
     car: ['Motor Pool', 'Form 27-B', 'Contact with a private car'],
   };
-  const KIND = { sedan: 'car', hatch: 'hatchback', suv: 'SUV', pickup: 'pickup', van: 'van', truck: 'box truck', taxi: 'taxi', bus: 'bus', garbage: 'garbage truck', police: 'police car', hydrant: 'hydrant', dig: 'road works', train: 'train', tree: 'tree', lamp: 'lamp post' };
+  const KIND = { sedan: 'car', hatch: 'hatchback', suv: 'SUV', pickup: 'pickup', van: 'van', truck: 'box truck', taxi: 'taxi', bus: 'bus', garbage: 'garbage truck', police: 'police car', hydrant: 'hydrant', dig: 'road works', glass: 'pane of glass', ducks: 'family of ducks', sofa: 'sofa', cart: 'fruit cart', crates: 'stack of fruit', train: 'train', tree: 'tree', lamp: 'lamp post' };
   const COLS = { '#e9e7e1': 'White', '#c9ccd0': 'Silver', '#3a3f47': 'Grey', '#2f5d9e': 'Blue', '#a8332c': 'Red', '#7a8a94': 'Grey', '#d8d2c0': 'Cream', '#20242b': 'Black', '#4b7a63': 'Green', '#b9803a': 'Bronze', '#6d5c8a': 'Purple', '#8fb3c9': 'Pale blue', '#f4f2ec': 'White', '#d8a13a': 'Yellow', '#4c7fb0': 'Blue', '#b0483c': 'Red', '#6b8f5e': 'Green', '#c4a02f': 'Yellow', '#3f7fae': 'Blue', '#c04a3f': 'Red' };
-  const PLAIN = ['sedan', 'hatch', 'suv', 'pickup', 'van', 'truck'], ODD = ['taxi', 'bus', 'garbage', 'police', 'hydrant', 'dig', 'tree', 'lamp'];
-  const FIXED = { taxi: '#efb82e', garbage: '#5d8a55', police: '#eef0f2', hydrant: '#d8443c', dig: '#ff6a1f', train: '#3f6f9a', tree: '#4b7a4b', lamp: '#4a5057' };
+  const PLAIN = ['sedan', 'hatch', 'suv', 'pickup', 'van', 'truck'], ODD = ['taxi', 'bus', 'garbage', 'police', 'hydrant', 'dig', 'tree', 'lamp', 'glass', 'ducks', 'sofa', 'cart'];
+  const FIXED = { taxi: '#efb82e', garbage: '#5d8a55', police: '#eef0f2', hydrant: '#d8443c', dig: '#ff6a1f', glass: '#aee4fa', ducks: '#ffd83a', sofa: '#d9546a', cart: '#a06a3a', crates: '#b98146', train: '#3f6f9a', tree: '#4b7a4b', lamp: '#4a5057' };
   const hasCol = k => !FIXED[k], name = (k, c) => hasCol(k) ? `${COLS[c] || 'Grey'} ${KIND[k]}` : KIND[k][0].toUpperCase() + KIND[k].slice(1);
 
   // Side view of a thing, in fat pixels, 32 x 16
@@ -33,6 +35,10 @@ const Paper = (() => {
     else if (k === 'train') { r(0, 3, 32, 10, col); for (let i = 0; i < 5; i++) r(2 + i * 6, 5, 4, 3, GL); r(0, 10, 32, 1, '#e8c02c'); for (let i = 0; i < 5; i++) r(2 + i * 6, 13, 3, 2, D); r(0, 15, 32, 1, '#8c9299'); }
     else if (k === 'hydrant') { r(13, 4, 6, 10, col); r(12, 3, 8, 2, col); r(14, 1, 4, 2, '#e8b52c'); r(10, 7, 12, 3, '#e8b52c'); r(11, 14, 10, 2, col); }
     else if (k === 'dig') { for (const y of [3, 8]) for (let i = 0; i < 7; i++) r(2 + i * 4, y, 4, 4, (i + (y > 5 ? 1 : 0)) % 2 ? '#fff' : col); r(5, 12, 2, 4, D); r(25, 12, 2, 4, D); r(4, 1, 3, 2, '#ffb52a'); r(25, 1, 3, 2, '#ffb52a'); }
+    else if (k === 'glass') { r(9, 1, 14, 13, '#7fa8ba'); r(10, 2, 12, 11, col); for (let i = 0; i < 6; i++) r(12 + i, 9 - i, 2, 1, '#fff'); r(4, 3, 4, 3, '#e3ae88'); r(4, 6, 4, 6, '#2f64a8'); r(4, 12, 4, 3, D); r(24, 3, 4, 3, '#e3ae88'); r(24, 6, 4, 6, '#2f64a8'); r(24, 12, 4, 3, D); }
+    else if (k === 'ducks') { r(4, 7, 9, 6, '#fff'); r(10, 3, 5, 5, '#fff'); r(15, 5, 2, 1, '#f08a1c'); r(13, 4, 1, 1, D); for (const x of [18, 25]) { r(x, 10, 4, 3, col); r(x + 2, 7, 3, 3, col); r(x + 5, 8, 1, 1, '#f08a1c'); } }
+    else if (k === 'sofa') { r(4, 3, 24, 7, col); r(3, 6, 4, 7, col); r(25, 6, 4, 7, col); r(7, 8, 18, 4, '#f3ead6'); r(15, 8, 1, 4, col); r(5, 13, 2, 2, D); r(25, 13, 2, 2, D); }
+    else if (k === 'cart' || k === 'crates') { if (k === 'cart') { for (let i = 0; i < 6; i++) r(5 + i * 4, 1, 4, 3, i % 2 ? '#fff' : '#d8443c'); r(6, 4, 1, 5, D); r(27, 4, 1, 5, D); r(8, 13, 3, 3, D); r(21, 13, 3, 3, D); } r(5, 9, 23, 4, col); for (let i = 0; i < 5; i++) r(7 + i * 4, 6, 3, 3, ['#e8472c', '#f5a31c', '#7fb53c'][i % 3]); if (k === 'crates') r(5, 13, 23, 3, '#a8723c'); }
     else if (k === 'tree') { r(15, 10, 3, 6, '#6b4a30'); r(9, 3, 15, 7, col); r(12, 1, 9, 3, col); r(12, 4, 4, 2, '#6ea06a'); }
     else if (k === 'lamp') { r(12, 2, 2, 14, col); r(12, 1, 9, 2, col); r(18, 3, 4, 2, '#ffe9a0'); r(10, 15, 6, 1, col); }
   }
@@ -57,7 +63,11 @@ const Paper = (() => {
   }
   function stroke(g, s, wd) { g.strokeStyle = '#1d3f9e'; g.lineWidth = wd; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); s.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (s.length === 1) g.lineTo(s[0][0] + 0.1, s[0][1]); g.stroke(); }
 
-  function mark(k) { if (S.ok[k]) return; S.ok[k] = true; $('f-' + k).classList.add('done'); Sound.sfx.pen(); if (S.ok.tick && S.ok.ring && S.ok.sign) file(); }
+  function mark(k) { if (S.ok[k]) return; S.ok[k] = true; $('f-' + k).classList.add('done'); Sound.sfx.pen(); if (S.ok.tick && S.ok[S.mid] && S.ok.sign) file(); }
+  // Whose fault was it? There's only one right answer.
+  const EXCUSE = ['Theirs', 'Really?', 'Nice try'];
+  function blame(mine) { if (!S || S.ok.fault) return; const b = $('f-theirs'); if (mine) { $('f-mine').classList.add('on'); return mark('fault'); } S.excuse = Math.min(2, S.excuse + 1); b.lastElementChild.textContent = EXCUSE[S.excuse]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); if (S.excuse === 2) b.disabled = true; $('f-hint').textContent = 'There’s a dashcam'; Sound.sfx.nope(); }
+  function initial(b) { if (!S || S.ok.init || b.classList.contains('on')) return; b.classList.add('on'); Sound.sfx.pen(); if (![...$('f-boxes').children].some(x => !x.classList.contains('on'))) mark('init'); }
   function tick(i) {
     if (!S || S.ok.tick) return; const b = $('f-what').children[i]; if (!b) return;
     if (S.opts[i].right) { b.classList.add('on'); mark('tick'); } else { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); Sound.sfx.nope(); $('f-hint').textContent = 'Not that one'; }
@@ -79,6 +89,8 @@ const Paper = (() => {
   function init() {
     pad('f-engine', p => { if (!S.ok.ring) { S.rings = [[p]]; drawEngine(); } }, p => { if (!S.ok.ring) { S.rings[0].push(p); drawEngine(); } }, () => { if (S.ok.ring || !S.rings[0]) return; if (ringed(S.rings[0])) mark('ring'); else { S.rings = []; drawEngine(); $('f-hint').textContent = 'Circle the dent itself'; Sound.sfx.nope(); } });
     pad('f-pen', p => { S.pen.push([p]); drawSign(); }, p => { S.pen[S.pen.length - 1].push(p); drawSign(); }, () => { if (penLen() > 90) mark('sign'); });
+    const tap = (el, f) => { el.addEventListener('pointerdown', e => { e.preventDefault(); f(); }); el.addEventListener('click', e => { if (!e.pointerType && !e.detail) f(); }); };
+    tap($('f-theirs'), () => blame(false)); tap($('f-mine'), () => blame(true)); for (const b of $('f-boxes').children) tap(b, () => initial(b));
     $('f-what').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); tick([...b.parentNode.children].indexOf(b)); } });
     $('f-what').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !e.pointerType && !e.detail) tick([...b.parentNode.children].indexOf(b)); });     // from the keyboard or a screen reader
   }
@@ -94,17 +106,18 @@ const Paper = (() => {
     const opts = [{ k, col, right: true }], colours = ['#e9e7e1', '#2f5d9e', '#a8332c', '#20242b', '#4b7a63', '#d8a13a', '#6d5c8a'];
     while (opts.length < 4) { const q = R.yes(0.5) ? R.pick(PLAIN) : R.pick(ODD), c = FIXED[q] || R.pick(colours); if (opts.some(o => o.k === q || name(o.k, o.col) === name(q, c))) continue; opts.push({ k: q, col: c }); }
     for (let i = 3; i > 0; i--) { const j = R.i(0, i); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-    S = { crash, done, opts, t: 0, ok: {}, rings: [], pen: [], filed: 0, typed: '', rnd: Array.from({ length: 20 }, () => R.f()), dent: [City.clamp(crash.at[0] / L, -1, 1) * 66, City.clamp(crash.at[1] / Wd, -1, 1) * 21] };
-    $('f-dept').textContent = off[0]; $('f-no').textContent = off[1]; $('f-title').textContent = off[2]; $('f-hint').textContent = crash.n > 1 ? `Your ${['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][crash.n] || 'latest'} today` : 'All three, then you can go'; for (const q of ['tick', 'ring', 'sign']) $('f-' + q).classList.remove('done');
+    const mid = ['ring', 'fault', 'init'][(crash.n - 1) % 3]; S = { crash, done, opts, mid, excuse: 0, t: 0, ok: {}, rings: [], pen: [], filed: 0, typed: '', rnd: Array.from({ length: 20 }, () => R.f()), dent: [City.clamp(crash.at[0] / L, -1, 1) * 66, City.clamp(crash.at[1] / Wd, -1, 1) * 21] };
+    $('f-dept').textContent = off[0]; $('f-no').textContent = off[1]; $('f-title').textContent = off[2]; $('f-hint').textContent = crash.n > 1 ? `Your ${['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][crash.n] || 'latest'} today` : 'All three, then you can go'; for (const q of ['tick', 'ring', 'fault', 'init', 'sign']) $('f-' + q).classList.remove('done'); for (const q of ['ring', 'fault', 'init']) $('f-' + q).hidden = q !== mid;
+    $('f-theirs').disabled = false; $('f-theirs').lastElementChild.textContent = EXCUSE[0]; $('f-mine').classList.remove('on'); for (const b of $('f-boxes').children) b.classList.remove('on');
     $('f-what').innerHTML = opts.map((o, i) => `<button type="button"><i></i><canvas></canvas><span>${name(o.k, o.col)}</span></button>`).join(''); [...$('f-what').querySelectorAll('canvas')].forEach((c, i) => icon(c, opts[i].k, opts[i].col));
-    const f = $('form'); f.className = 'open'; f.hidden = false; f.scrollTop = 0; drawEngine(); drawSign(); Sound.sfx.paper();
+    const f = $('form'); f.className = 'open'; f.hidden = false; f.scrollTop = 0; if (mid === 'ring') drawEngine(); drawSign(); Sound.sfx.paper();
   }
   function file() { S.filed = 0.0001; $('form').classList.add('filed'); Sound.sfx.stamp(); }
   // Called every tick of the game clock while a form is up
   function step(dt) { if (!S) return; S.t += dt; if (S.filed) { S.filed += dt; if (S.filed > 0.42) { const s = S; S = null; $('form').className = 'gone'; s.done(s.t); } } }
   function close() { S = null; const f = $('form'); f.className = ''; f.hidden = true; }
   // For testing: fills it in at an ordinary pace
-  function auto() { if (!S || S.filed) return; if (S.t > 1.3 && !S.ok.tick) tick(S.opts.findIndex(o => o.right)); if (S.t > 2.8 && !S.ok.ring) { const x = S.ox + S.dent[0] * S.k, y = S.oy + S.dent[1] * S.k; S.rings = [Array.from({ length: 24 }, (_, i) => [x + Math.cos(i / 3.6) * 22, y + Math.sin(i / 3.6) * 20])]; drawEngine(); mark('ring'); } if (S.t > 4.3 && !S.ok.sign) { S.typed = 'Engine 7'; drawSign(); mark('sign'); } }
+  function auto() { if (!S || S.filed) return; if (S.t > 1.3 && !S.ok.tick) tick(S.opts.findIndex(o => o.right)); if (S.t > 2.8 && S.mid === 'fault') blame(true); if (S.t > 2.8 && S.mid === 'init') [...$('f-boxes').children].forEach(initial); if (S.t > 2.8 && S.mid === 'ring' && !S.ok.ring) { const x = S.ox + S.dent[0] * S.k, y = S.oy + S.dent[1] * S.k; S.rings = [Array.from({ length: 24 }, (_, i) => [x + Math.cos(i / 3.6) * 22, y + Math.sin(i / 3.6) * 20])]; drawEngine(); mark('ring'); } if (S.t > 4.3 && !S.ok.sign) { S.typed = 'Engine 7'; drawSign(); mark('sign'); } }
 
-  return { init, open, step, key, close, auto, redraw() { if (S) { drawEngine(); drawSign(); } }, get up() { return !!S; }, get state() { return S; }, name, OFFICE };
+  return { init, open, step, key, close, auto, redraw() { if (S) { if (S.mid === 'ring') drawEngine(); drawSign(); } }, get up() { return !!S; }, get state() { return S; }, name, OFFICE };
 })();

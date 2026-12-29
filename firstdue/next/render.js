@@ -355,7 +355,7 @@ void main(){
   const flash = (hz, ph = 0) => ((performance.now() / 1000 * hz + ph) % 1) < 0.5;
 
   function car(c, night) {
-    if (c.work) return dig(c);
+    if (THING[c.kind]) return THING[c.kind](c);
     const ca = Math.cos(c.a), sa = Math.sin(c.a), { L, W, H, col, kind } = c, f = L / 2, on = !c.parked;
     wheels(c, ca, sa, W, [-f * 0.58, f * 0.58]);
     if (kind === 'truck' || kind === 'garbage') {
@@ -371,7 +371,7 @@ void main(){
       if (kind === 'taxi') P(c, ca, sa, cx, 0, H, 2.6, 6, 2, '#fff3c4', M.LAMP);
       if (kind === 'police') { P(c, ca, sa, 0, 0, 3, 9, W + 0.4, 2.6, '#20242b'); P(c, ca, sa, cx, -2.4, H, 2.4, 4, 1.6, '#d8443c'); P(c, ca, sa, cx, 2.4, H, 2.4, 4, 1.6, '#3f7fe0'); }
     }
-    const hz = c.free && flash(1.2) || c.blast > 0 && flash(3);
+    const hz = (c.free || c.parked2) && flash(1.2) || c.blast > 0 && flash(3);
     for (const s of [-1, 1]) {
       P(c, ca, sa, f - 0.2, s * (W / 2 - 2), 3.4, 1.2, 2.6, 1.8, hz ? '#ffae2a' : '#fff4d0', on && night > 0.2 || hz ? M.EMIT : 0);
       P(c, ca, sa, -f + 0.2, s * (W / 2 - 2), 3.6, 1.2, 2.8, 1.8, hz ? '#ffae2a' : c.brake || c.v < 3 ? '#ff4030' : '#a02a22', hz || on && (c.brake || night > 0.2) ? M.EMIT : 0);
@@ -395,6 +395,28 @@ void main(){
     for (const e of [-1, 1]) for (let q = -1; q <= 1; q++) PROP.cone(null, c.x + ca * q * 14 - sa * e * 10.4, c.y + sa * q * 14 + ca * e * 10.4, 0.2);
   }
 
+  // Slower things. Each is drawn across the road: q runs left to right, whichever way it's walking.
+  const across = c => { const a = c.a - c.da, r = [-Math.sin(a), Math.cos(a)], d = c.dir || 1; return { a, d, at: (q, f = 0) => ({ x: c.x + r[0] * q + Math.cos(a) * f, y: c.y + r[1] * q + Math.sin(a) * f }), ca: Math.cos(a), sa: Math.sin(a), walk: a + d * Math.PI / 2 }; };
+  const pair = (c, o, w, look) => { for (const q of [-1, 1]) { const p = o.at(q * w); person(p.x, p.y, o.walk, 1.12, 0.2, c.seed + 2 + q, { walk: world.live, ...look }); } };
+  const FRUIT = ['#e8472c', '#f5a31c', '#ffd23c', '#7fb53c', '#c0398a'];
+  const THING = {
+    dig,
+    glass(c) { const o = across(c), p = o.at(0); P(p, o.ca, o.sa, 0, 0, 3, 0.9, 25, 14, '#aee4fa', M.SMOKE, 120, 9); for (const z of [2.4, 16.6]) P(p, o.ca, o.sa, 0, 0, z, 1.5, 26, 1.1, '#f4fbff'); for (const q of [-12.6, 12.6]) P(p, o.ca, o.sa, 0, q, 2.4, 1.5, 1.1, 15, '#f4fbff'); for (let i = 0; i < 6; i++) P(p, o.ca, o.sa, -0.7, -5 + i * 1.7, 5 + i * 1.7, 0.5, 2.6, 1.6, '#ffffff', M.EMIT); pair(c, o, 15.5, { coat: '#2f64a8', legs: '#e9e4d8' }); },
+    sofa(c) { const o = across(c), p = o.at(0), col = ['#d9546a', '#3f8f8a', '#d98a2c'][c.seed % 3]; P(p, o.ca, o.sa, 0, 0, 4, 9, 22, 4, col); P(p, o.ca, o.sa, 3.6, 0, 8, 2.6, 22, 5.4, col); for (const q of [-10.4, 10.4]) P(p, o.ca, o.sa, 0, q, 7.6, 9, 2.4, 2.8, col); for (const q of [-4.6, 4.6]) P(p, o.ca, o.sa, -1, q, 8, 6.4, 8.4, 1.4, '#f3ead6'); pair(c, o, 15, { coat: '#e0a02c', legs: '#4a4238' }); },
+    ducks(c) { const o = across(c); for (let i = 0; i < 6; i++) { const big = i === 0, s = big ? 2.3 : 1.45, p = o.at(o.d * (12 - i * 5.2 - (big ? 0 : 2.2)), Math.sin(i * 2.2) * 1.2), hop = Math.abs(Math.sin(now * 9 + i * 1.3)) * (world.live ? 1 : 0), wa = o.walk, ca = Math.cos(wa), sa = Math.sin(wa), col = big ? '#ffffff' : '#ffd83a'; P(p, ca, sa, 0, 0, 0.6 + hop, 4 * s, 2.8 * s, 2.4 * s, col); P(p, ca, sa, 1.6 * s, 0, 2.6 * s + hop, 1.9 * s, 1.9 * s, 2 * s, col); P(p, ca, sa, 3 * s, 0, 2.9 * s + hop, 1.3 * s, 1.1 * s, 0.6 * s, '#f08a1c'); } },
+    cart(c) { const ca = Math.cos(c.a), sa = Math.sin(c.a), W = c.W, top = COAT[c.seed % 5]; for (const q of [-1, 1]) P(c, ca, sa, 0, q * (W / 2 - 1), 0.2, 6, 1.4, 6, '#4a3626', 0, 0, 0, CYL); P(c, ca, sa, 0, 0, 4, c.L, W, 3.4, '#a06a3a'); for (let i = 0; i < 12; i++) P(c, ca, sa, -6 + (i % 4) * 4, -4.6 + (i / 4 | 0) * 4.6, 7.4, 3.6, 4, 2.6 + (i * 7 % 3) * 0.6, FRUIT[(i / 4 | 0) + c.seed % 3]); for (const x of [-7, 7]) for (const q of [-6.4, 6.4]) P(c, ca, sa, x, q, 7, 0.9, 0.9, 9, '#e9e4d8'); for (let i = 0; i < 5; i++) P(c, ca, sa, 0, -6.4 + i * 3.2, 16, c.L + 3, 3.2, 1.6, i % 2 ? '#f6f1e4' : top); },
+    crates(c) { const ca = Math.cos(c.a), sa = Math.sin(c.a); for (const [x, y, z, k] of [[-3.4, -3.4, 0.2, 0], [3.4, -3.2, 0.2, 1], [-3.2, 3.4, 0.2, 2], [3.4, 3.4, 0.2, 3], [0, -0.6, 5.6, 4]]) { P(c, ca, sa, x, y, z, 6.2, 6.2, 5, k % 2 ? '#b98146' : '#a8723c'); P(c, ca, sa, x, y, z + 5, 5, 5, 1.3, FRUIT[(k + c.seed) % 5]); } },
+  };
+  // Whatever was grabbed by mistake at the station rides on the roof
+  const ROOF = {
+    duck(b) { b(5, 0, 18, 7.4, 6, 4.6, '#ffd83a'); b(8, 0, 22, 4, 4, 4, '#ffd83a'); b(10.6, 0, 23, 2.4, 2.6, 1.2, '#f08a1c'); b(8.8, 2.1, 24, 0.9, 0.5, 0.9, '#1d1f24'); b(8.8, -2.1, 24, 0.9, 0.5, 0.9, '#1d1f24'); },
+    bear(b) { b(5, 0, 18, 5, 6, 6, '#a0683a'); b(5, 0, 24, 4.6, 5, 4.4, '#a0683a'); for (const q of [-2.2, 2.2]) b(5, q, 28, 1.6, 1.8, 1.6, '#8a5530'); b(7.6, 0, 25, 1, 2.4, 1.6, '#e0b98a'); },
+    cake(b) { b(5, 0, 18, 9, 9, 4, '#f6d9e0', 0, 0, 0, CYL); b(5, 0, 22, 6, 6, 3, '#fff4f6', 0, 0, 0, CYL); b(5, 0, 25, 0.9, 0.9, 3, '#4c9fd8'); b(5, 0, 28, 1.2, 1.2, 1.4, '#ffcf4a', M.EMIT); },
+    cactus(b) { b(5, 0, 18, 5, 5, 3, '#b0582f'); b(5, 0, 21, 3.4, 3.4, 9, '#3f8f4a'); b(5, 3, 24, 2, 3.4, 2, '#3f8f4a'); b(5, 4.2, 24, 2, 2, 4.4, '#3f8f4a'); b(5, -3, 22.6, 2, 3.4, 2, '#3f8f4a'); b(5, -4.2, 22.6, 2, 2, 4, '#3f8f4a'); },
+    guitar(b) { b(2, 0, 18, 8, 7, 2, '#c9772c'); b(7.6, 0, 18, 5, 5.4, 2, '#c9772c'); b(15, 0, 18.6, 12, 1.4, 1, '#5b3a26'); b(21, 0, 18.4, 3, 2.6, 1.4, '#2c2320'); b(4, 0, 20, 2.4, 2.4, 0.3, '#2c2320'); },
+    toaster(b) { b(5, 0, 18, 6, 8, 5, '#c9ced4'); for (const q of [-1.8, 1.8]) b(5, q, 22, 4.4, 1.2, 4, '#c98a4a'); },
+  };
+
   // The engine itself
   function engine(t, o = {}) {
     const ca = Math.cos(t.a), sa = Math.sin(t.a), g = o.ghost, R = g ? '#9fd4ff' : '#c4261d', m = g ? M.SMOKE : 0, p = g ? 105 : 0, w = 17;
@@ -414,7 +436,7 @@ void main(){
     b(21.4, 0, 18, 3, 14.6, 1.1, '#2a2c30');
     b(21.4, -5, 19, 2.6, 4.6, 2, A ? '#ff3b30' : '#8e2019', A ? M.EMIT : 0); b(21.4, 5, 19, 2.6, 4.6, 2, B ? '#ff3b30' : '#8e2019', B ? M.EMIT : 0); b(21.4, 0, 19, 2.4, 3.6, 1.8, B ? '#ffffff' : '#c9d3da', B ? M.EMIT : 0);
     for (const s of [-1, 1]) { const k = s < 0 ? A : B; b(-24, s * 7, 15, 2.2, 2.4, 2, k ? '#ff3b30' : '#8e2019', k ? M.EMIT : 0); b(25.6, s * 6.4, 4.4, 0.8, 2.6, 2, '#fff7dc', M.EMIT); b(-25.5, s * 6.6, 3.2, 0.8, 2.4, 1.6, t.braking ? '#ff4030' : '#8e2019', t.braking ? M.EMIT : 0); }
-    b(23, 0, 16.4, 0.6, 5, 0.6, '#c9ccd0');
+    b(23, 0, 16.4, 0.6, 5, 0.6, '#c9ccd0'); (o.roof || []).forEach((k, i) => { if (ROOF[k]) ROOF[k]((x, y, z, sx, sy, sz, col, mat, pp, seed, m) => b(x - 4 - i * 12, y, z - 1.4 * (i > 0), sx, sy, sz, col, mat, pp, seed, m)); });
   }
 
   const SKIN = ['#f0c6a0', '#c98d6a', '#8a5a40', '#e3ae88', '#a87050'], HAIR = ['#2c2320', '#5b3a26', '#b98a4a', '#8d8d90', '#1d1a1e'], COAT = ['#c43b34', '#2f64a8', '#2f7d63', '#d59a2c', '#7d4a90', '#4c5560', '#e0dccf', '#c06a8a', '#3a3f47'];
@@ -432,11 +454,11 @@ void main(){
   const PROP = {
     lamp(p, x, y, z) { const a = (p.a || 0) * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a); P({ x, y }, ca, sa, 0, 0, z, 1.6, 1.6, 27, '#4a5057'); P({ x, y }, ca, sa, -4, 0, z + 26, 9, 1.4, 1.2, '#4a5057'); P({ x, y }, ca, sa, -8, 0, z + 25, 4, 2.6, 1.2, '#ffe9b8', look.night > 0.25 ? M.EMIT : 0); },
     signal(p, x, y, z) {
-      const [fx, fy] = City.DIRS[p.a], ax = p.a % 2, a = p.a * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);     // arm reaches over the road it faces
+      const [fx, fy] = City.DIRS[p.a], ax = p.a % 2, a = p.a * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);     // on its post at the kerb: an arm over the road hides what's coming
       const node = world.city.nodes[p.node], s = world.signal(node, 1 - ax), t = { x, y };
-      P(t, ca, sa, 0, 0, z, 1.9, 1.9, 25, '#3c4147'); P(t, ca, sa, 13, 0, z + 24, 27, 1.5, 1.5, '#3c4147');
-      P(t, ca, sa, 23, 0, z + 21, 9.6, 3.6, 3.8, '#1f2226');
-      ['r', 'a', 'g'].forEach((k, i) => { const on = s === k; P(t, ca, sa, 20 + i * 3, 0, z + 21.5, 2.5, 4.6, 2.7, on ? { r: '#ff4030', a: '#ffb52a', g: '#3ff07c' }[k] : '#30353a', on ? M.EMIT : 0); });
+      P(t, ca, sa, 0, 0, z, 1.9, 1.9, 15, '#3c4147');
+      P(t, ca, sa, 0, 0, z + 14, 4, 4, 10.4, '#1f2226');
+      ['r', 'a', 'g'].forEach((k, i) => { const on = s === k; P(t, ca, sa, 0, 0, z + 20.8 - i * 3.1, 4.8, 4.8, 2.5, on ? { r: '#ff4030', a: '#ffb52a', g: '#3ff07c' }[k] : '#30353a', on ? M.EMIT : 0); });
     },
     hydrant(p, x, y, z) { P({ x, y }, 1, 0, 0, 0, z, 3, 3, 4.6, '#d8443c', 0, 0, 0, CYL); P({ x, y }, 1, 0, 0, 0, z + 2.6, 5, 1.6, 1.4, '#e8b52c'); P({ x, y }, 1, 0, 0, 0, z + 4.6, 2, 2, 1, '#e8b52c'); },
     bin(p, x, y, z) { P({ x, y }, 1, 0, 0, 0, z, 4, 4, 6, '#3f5a4a', 0, 0, 0, CYL); P({ x, y }, 1, 0, 0, 0, z + 6, 4.4, 4.4, 0.8, '#26332c', 0, 0, 0, CYL); },
@@ -459,7 +481,10 @@ void main(){
       sway = CALM ? 2 : Math.min(13, 5 + e.impact * 0.045);
     } else if (e.type === 'scrape') { for (let q = 0; q < 5; q++) puff(e.x, e.y, rnd(3, 9), rnd(-70, 70), rnd(-70, 70), rnd(10, 60), 1.3, 0, rnd(0.18, 0.4), '#ffd35a', 'spark', 1, 200); }
     else if (e.type === 'gate') { for (let q = 0; q < 14; q++) puff(e.x, e.y, 8, rnd(-90, 90), rnd(-90, 90), rnd(20, 90), rnd(1.5, 4), 0, rnd(0.5, 1), q % 2 ? '#d8443c' : '#f4f0e6', 'chip', 1, 260); }
-    else if (e.type === 'smash') { for (let q = 0; q < 34; q++) { const a = rnd(0, TAU), v = rnd(30, 150); puff(e.x + rnd(-20, 20), e.y + rnd(-20, 20), rnd(4, 12), Math.cos(a) * v + e.vx * 0.4, Math.sin(a) * v + e.vy * 0.4, rnd(50, 150), rnd(2, 4.4), 0, rnd(0.7, 1.4), ['#ff6a1f', '#ffffff', '#ff6a1f', '#7a5d3f'][q % 4], 'chip', 1, 260); } }
+    else if (e.type === 'smash') {
+      const cols = { dig: ['#ff6a1f', '#ffffff', '#ff6a1f', '#7a5d3f'], glass: ['#dff6ff', '#aee4fa', '#ffffff', '#c6ecfb'], sofa: ['#f3ead6', '#d9546a', '#f3ead6', '#ffffff'], cart: ['#e8472c', '#f5a31c', '#ffd23c', '#7fb53c'], crates: ['#e8472c', '#f5a31c', '#b98146', '#7fb53c'], ducks: ['#ffffff', '#ffd83a', '#ffffff', '#f4f0e6'] }[e.what] || ['#ffffff'], n = e.what === 'glass' ? 70 : 46, tiny = e.what === 'glass';
+      for (let q = 0; q < n; q++) { const a = rnd(0, TAU), v = rnd(30, 160), r = rnd(-15, 15); puff(e.x - Math.sin(e.a) * r, e.y + Math.cos(e.a) * r, rnd(3, 15), Math.cos(a) * v + e.vx * 0.4, Math.sin(a) * v + e.vy * 0.4, rnd(50, 160), tiny ? rnd(1, 2.6) : rnd(2, 4), 0, rnd(0.8, 1.6), cols[q % 4], 'chip', 1, 260); }
+    } else if (e.type === 'fly') { for (let q = 0; q < 6; q++) bits.push({ kind: 'bird', x: e.x - Math.sin(e.a) * (q * 5 - 12), y: e.y + Math.cos(e.a) * (q * 5 - 12), z: 3, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(70, 110), t: 0, life: 2.4, col: q ? '#ffd83a' : '#ffffff', s: q ? 1 : 1.7, seed: q, a: 1, grow: 0, g: 0 }); }
     else if (e.type === 'prop') {
       const o = e.prop, k = Math.min(1.3, e.speed / 170);
       bits.push({ kind: 'prop', prop: o, x: o.x, y: o.y, z: 2, vx: e.vx * 1.05 + rnd(-26, 26), vy: e.vy * 1.05 + rnd(-26, 26), vz: 40 + 60 * k, a: Math.atan2(e.vy, e.vx), w: rnd(-7, 7), t: 0, life: 6, g: 240, long: ['lamp', 'signal', 'sign', 'meter'].includes(o.kind) });
@@ -499,6 +524,7 @@ void main(){
   function drawBits() {
     for (const m of marks) dyn[QUAD].add(m.x, m.y, m.soft ? 2.6 : 0.14, m.l, 2.4, 0, Math.cos(m.a), Math.sin(m.a), m.soft ? (look.snow ? 0xa9a08e : 0x7a6a48) : look.snowRoad > 0.4 ? 0x7d858e : 0x25272b, M.SMOKE, 0, m.k * (look.snowRoad > 0.4 ? 175 : 150), 1);
     for (const b of bits) {
+      if (b.kind === 'bird') { const a = Math.atan2(b.vy, b.vx), ca = Math.cos(a), sa = Math.sin(a), f = Math.sin(now * 26 + b.seed) * 1.6; P(b, ca, sa, 0, 0, b.z, 4 * b.s, 2 * b.s, 2 * b.s, b.col); for (const q of [-1, 1]) P(b, ca, sa, 0, q * 2.6 * b.s, b.z + 1 + f * 0.6, 2 * b.s, 3.4 * b.s, 0.7, b.col); continue; }
       if (b.kind === 'prop') { if (b.t > 5 && flash(6)) continue; if (b.long && b.t > 0.12) P(b, Math.cos(b.a), Math.sin(b.a), 0, 0, b.z, b.prop.kind === 'meter' ? 9 : b.prop.kind === 'sign' ? 14 : 27, 1.6, 1.6, '#4a5057'); else PROP[b.prop.kind](b.prop, b.x, b.y, b.z); continue; }
       const k = b.t / b.life, s = Math.max(0.6, b.s + b.grow * b.t), a = b.kind === 'smoke' ? b.a * (1 - k) * Math.min(1, b.t * 8) : b.kind === 'flame' ? 1 - k * 0.6 : 1;
       if (b.kind === 'flame' || b.kind === 'spark') P(b, 1, 0, 0, 0, b.z, s, s, s, b.col, M.EMIT);
@@ -574,12 +600,13 @@ void main(){
     if (!f.hose && f.flame > 0) { const dx = F.x - E[0], dy = F.y - E[1], d = Math.hypot(dx, dy), k = Math.min(1, 820 / d), x = E[0] + dx * k, y = E[1] + dy * k, wx = Math.cos(city.cond.wind), wy = Math.sin(city.cond.wind), base = fg.h * k + E[2] * (1 - k) + 8, thick = look.fogR[1] < 800 ? 95 : 190;
       for (let q = 0; q < 13; q++) { const u = (q + (now * 0.35) % 1) / 13, z = base + u * 250, s = (17 + u * 62) * (0.75 + 0.35 * f.flame), a = thick * Math.min(1, u * 7) * (1 - u) + (u < 0.4 ? 30 : 0); dyn[BOX].add(x + wx * u * u * 120 + Math.sin(q * 2.4) * 9 * u, y + wy * u * u * 120, z, s, s, s * 0.8, 1, 0, u < 0.10 ? 0xd9602a : u < 0.22 ? 0x7a4a38 : u < 0.5 ? 0x4c4846 : 0x6a6664, M.SMOKE, q * 19 & 255, Math.max(0, Math.min(255, a)), 2); } }
 
-    for (const c of w.cars) if (inV(c.x, c.y, 40, 1000) && !clear(c.x, c.y)) { car(c, night); const near = Math.hypot(c.x - t.x, c.y - t.y); if (c.work) { if (!f.hose && w.fr && c.seg.road === w.fr.road && (c.x - t.x) * w.fr.x + (c.y - t.y) * w.fr.y > 10) board(c.x, c.y, 17, NOENTRY, 0.8 + near / 620); if (night > 0.2) light(c.x, c.y, 70, 0, 0.5 * night, 0.3 * night, 0.08 * night); } else if (night > 0.2 && near < 620) light(c.x + Math.cos(c.a) * c.L / 2, c.y + Math.sin(c.a) * c.L / 2, 92, c.a, 0.42 * night, 0.38 * night, 0.27 * night, 0.36); }
+    for (const c of w.cars) if (inV(c.x, c.y, 40, 1000) && !clear(c.x, c.y)) { car(c, night); const near = Math.hypot(c.x - t.x, c.y - t.y); if (c.kind === 'dig') { if (!f.hose && c.gap > 10 && w.legs.some(g => g.s0 - 50 < t.s && c.m < g.s1 && c.m > g.s0)) board(c.x, c.y, 17, NOENTRY, 0.8 + near / 620); if (night > 0.2) light(c.x, c.y, 70, 0, 0.5 * night, 0.3 * night, 0.08 * night); } else if (c.still) { if (night > 0.2) light(c.x, c.y, 60, 0, 0.42 * night, 0.4 * night, 0.32 * night); } else if (night > 0.2 && near < 620) light(c.x + Math.cos(c.a) * c.L / 2, c.y + Math.sin(c.a) * c.L / 2, 92, c.a, 0.42 * night, 0.38 * night, 0.27 * night, 0.36); }
     for (const c of w.parkedGrid.near(view.x, view.y, view.r, [])) if (!c.free && inV(c.x, c.y, 40, 760) && !clear(c.x, c.y)) car(c, night);
     for (const c of w.free) if (inV(c.x, c.y) && !clear(c.x, c.y)) { car(c, night); if (flash(1.2)) light(c.x, c.y, 44, 0, 0.4, 0.25, 0.04); if (!c.parked && Math.hypot(c.vx, c.vy) < 6) person(c.x - Math.sin(c.a) * 12, c.y + Math.cos(c.a) * 12, Math.atan2(t.y - c.y, t.x - c.x), 1, 0.2, c.seed, { wave: 2 }); }
+    for (const p of w.upset) if (inV(p.x, p.y)) person(p.x, p.y, Math.atan2(t.y - p.y, t.x - p.x), 1.12, 0.2, p.seed, { wave: 2, coat: p.kind === 'glass' ? '#2f64a8' : '#e0a02c' });
     const wet = look.rain;
     for (const p of w.people) { const x = p.x + p.dx, y = p.y + p.dy; if (!inV(x, y, 12, 520) || clear(x, y)) continue; const fast = p.leap > 0, face = p.still && !fast ? Math.atan2(t.y - y, t.x - x) : p.a; person(x, y, face, p.kid ? 0.76 : 1, (p.cross && !p.cross.waiting ? 0.2 : 1.8) + (fast ? 4 * Math.sin(p.leap / 0.4 * Math.PI) : 0), p.seed, { walk: !p.still && !(p.cross && p.cross.waiting), wave: fast ? 2 : p.still && p.wave ? 1 : 0, brolly: wet && p.seed % 3 && !fast }); }
-    for (const p of w.props.near(view.x, view.y, view.r, [])) if (!p.hit && inV(p.x, p.y, 30, p.kind === 'signal' || p.kind === 'lamp' ? 820 : 520) && !clear(p.x, p.y)) { PROP[p.kind](p, p.x, p.y, 1.7 * (p.kind === 'cone' ? 0 : 1)); if (p.kind === 'signal' && night > 0.2) { const s = w.signal(city.nodes[p.node], 1 - p.a % 2), [dx, dy] = City.DIRS[p.a]; light(p.x + dx * 23, p.y + dy * 23, 30, 0, s === 'g' ? 0.03 : 0.26, s === 'r' ? 0.03 : 0.22, s === 'g' ? 0.12 : 0.02); } }
+    for (const p of w.props.near(view.x, view.y, view.r, [])) if (!p.hit && inV(p.x, p.y, 30, p.kind === 'signal' || p.kind === 'lamp' ? 820 : 520) && !clear(p.x, p.y)) { PROP[p.kind](p, p.x, p.y, 1.7 * (p.kind === 'cone' ? 0 : 1)); if (p.kind === 'signal' && night > 0.2) { const s = w.signal(city.nodes[p.node], 1 - p.a % 2), [dx, dy] = City.DIRS[p.a]; light(p.x + dx * 5, p.y + dy * 5, 30, 0, s === 'g' ? 0.03 : 0.26, s === 'r' ? 0.03 : 0.22, s === 'g' ? 0.12 : 0.02); } }
 
     // Trains and gates
     if (city.rail) {
@@ -616,17 +643,15 @@ void main(){
       if (f.hose) hoseScene(f); else if (k > 0.02) blaze(k);
     }
 
-    engine({ ...t, x: f.tx, y: f.ty, a: f.ta }, { lights: f.siren || f.hose });
+    engine({ ...t, x: f.tx, y: f.ty, a: f.ta }, { lights: f.siren || f.hose, roof: f.roof });
     const tr = { x: f.tx, y: f.ty }, ca = Math.cos(f.ta), sa = Math.sin(f.ta), nk = 0.35 + 0.65 * night;
     light(tr.x + ca * 25, tr.y + sa * 25, 230, f.ta, 0.85 * nk, 0.80 * nk, 0.60 * nk, 0.34);
     if (f.siren || f.hose) { const spin = now * (CALM ? 1.6 : 4.4), k = (0.3 + 0.6 * night) * (f.hose ? 0.5 : 1); light(tr.x, tr.y, 190, spin, 0.95 * k, 0.05 * k, 0.03 * k, 0.4); light(tr.x, tr.y, 190, spin + Math.PI, 0.95 * k, 0.05 * k, 0.03 * k, 0.4); light(tr.x, tr.y, 150, -spin * 0.8 + 1, 0.5 * k, 0.5 * k, 0.55 * k, 0.3); light(tr.x, tr.y, 85, 0, 0.25 * k, 0.04 * k, 0.03 * k); }
-    // Paint on the road: where the engine will go, and where the satnav would turn
+    // Paint on the road: the strip the engine is about to drive over, red when something's in it, and blue arrows round the next turn
     const chev = (x, y, a, col, al, big) => { const c = Math.cos(a), s = Math.sin(a), o = { x, y }; for (const q of [-1, 1]) { const b = a + q * 2.45, bc = Math.cos(b), bs = Math.sin(b); dyn[BOX].add(x + bc * big * 0.5 + c * big * 0.4, y + bs * big * 0.5 + s * big * 0.4, 0.5, big * 1.2, big * 0.5, 0.4, bc, bs, col, M.SMOKE, 3, al, 2); } };
-    // The strip ahead is the engine's own lane: white when it's clear, red when it's about to hit something, blue round a turn
-    if (f.path) for (const [x, y, a, al, kind] of f.path) dyn[QUAD].add(x, y, 0.3, 16.5, 17, 0, Math.cos(a), Math.sin(a), kind === 'hit' ? 0xff3a2a : kind === 'turn' ? 0x1f9dff : 0xffffff, M.SMOKE, 0, al, 1);
-    if (f.path) f.path.forEach(([x, y, a, al, kind], i) => { if (kind === 'turn' && i % 2 === 0) chev(x, y, a, 0xffffff, 255, 10); });
-    if (f.tip) for (const [x, y, a, al] of f.tip) chev(x, y, a, 0x38b6ff, al, 17);
-    if (t.horn && f.siren && f.lane) for (let q = 0; q < 6; q++) { const u = (now * 2.2 + q / 6) % 1, i = 1 + u * (f.lane.length - 2), k = Math.floor(i), p = f.lane[k]; dyn[BOX].add(p[0], p[1], 7, 3 + u * 3, 21, 3.4, Math.cos(p[2]), Math.sin(p[2]), 0xffc52e, M.SMOKE, q * 31, 255 * (1 - u * 0.7), 2); }      // the horn, rolling down that lane
+    if (f.path) for (const [x, y, a, al, hit] of f.path) dyn[QUAD].add(x, y, 0.3, 16.5, 17, 0, Math.cos(a), Math.sin(a), hit ? 0xff3a2a : 0xffffff, M.SMOKE, 0, al, 1);
+    if (f.tip) for (const [x, y, a, al] of f.tip) chev(x, y, a, 0x1478e6, al, 21);
+    if (f.lane) for (let q = 0; q < 6; q++) { const u = (now * 2.2 + q / 6) % 1, i = 1 + u * (f.lane.length - 2), k = Math.floor(i), p = f.lane[k]; dyn[BOX].add(p[0], p[1], 7, 3 + u * 3, 21 + u * 40, 3.4, Math.cos(p[2]), Math.sin(p[2]), 0xffc52e, M.SMOKE, q * 31, 255 * (1 - u * 0.7), 2); }      // the horn, rolling down the street
     drawBits();
 
     // The town, in view
