@@ -36,7 +36,7 @@ const Sound = (() => {
     const keep = (...n) => { L.nodes.push(...n); return n[0]; };
     L.siren = keep(mk('sawtooth', 700)); L.sf = filt('bandpass', 1300, 0.6); L.sg = gain(0); L.siren.connect(L.sf).connect(L.sg).connect(out);
     L.e1 = keep(mk('sawtooth', 42)); L.e2 = keep(mk('square', 21)); L.ef = filt('lowpass', 240); L.eg = gain(0); L.e1.connect(L.ef); L.e2.connect(L.ef); L.ef.connect(L.eg).connect(out);
-    L.h1 = keep(mk('sawtooth', 311)); L.h2 = keep(mk('sawtooth', 370)); L.h3 = keep(mk('square', 155)); L.hf = filt('lowpass', 1500); L.hg = gain(0); for (const h of [L.h1, L.h2, L.h3]) h.connect(L.hf); L.hf.connect(L.hg).connect(out);
+    L.h1 = keep(mk('sawtooth', 311)); L.h2 = keep(mk('sawtooth', 370)); L.h3 = keep(mk('square', 155)); L.hf = filt('lowpass', 1900); L.hg = gain(0); for (const h of [L.h1, L.h2, L.h3]) h.connect(L.hf); L.hf.connect(L.hg).connect(out);
     const n1 = keep(loop()); L.kf = filt('bandpass', 1050, 5); L.kg = gain(0); n1.connect(L.kf).connect(L.kg).connect(out);
     const n2 = keep(loop()); L.rf = filt('lowpass', 1600); L.rg = gain(0); n2.connect(L.rf).connect(L.rg).connect(out);
     const n3 = keep(loop()); L.ff = filt('lowpass', 420); L.fg = gain(0); n3.connect(L.ff).connect(L.fg).connect(out);
@@ -53,7 +53,7 @@ const Sound = (() => {
     to(L.siren.frequency, s.siren ? (s.yelp ? 720 + 760 * yelp : 560 + 780 * wail) : 160, s.siren ? 0.03 : 0.9);
     to(L.sg.gain, m * (s.siren ? (s.horn ? 0.022 : 0.05) : 0), s.siren ? 0.08 : 0.5);
     to(L.e1.frequency, 38 + 74 * s.speed + (s.gas ? 9 : 0), 0.12); to(L.e2.frequency, 19 + 37 * s.speed, 0.12); to(L.ef.frequency, 170 + 420 * s.speed + (s.gas ? 130 : 0), 0.1); to(L.eg.gain, m * (0.05 + 0.055 * s.speed + (s.gas ? 0.02 : 0)));
-    to(L.hg.gain, m * (s.horn ? 0.17 : 0), 0.018);
+    to(L.hg.gain, m * (s.horn ? 0.27 : 0), 0.018);
     to(L.kg.gain, m * Math.min(0.16, Math.max(0, s.slip - 26) * 0.0024), 0.04); to(L.kf.frequency, 900 + 300 * s.speed, 0.1);
     to(L.rg.gain, m * (s.rain ? 0.035 : 0) + m * (s.water || 0) * 0.09, 0.3); to(L.rf.frequency, s.water ? 3200 : 1500, 0.3);
     to(L.fg.gain, m * (s.fire || 0) * 0.16, 0.2);

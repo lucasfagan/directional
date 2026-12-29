@@ -10,9 +10,10 @@ const Engine = (() => {
   const wrap = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
   const TRUCK = { L: 50, W: 17, max: 238, accel: 172, brake: 330, softMax: 122 };
-  const CRASH_S = 5, MAX_CRASHES = 3;
-  const HARD = 98, HARD_CAR = 84;               // closing speed that counts as a crash (walls, vehicles)
-  const MPH = 0.235;
+  const CRASH_S = 5, MAX_CRASHES = 5;
+  const HARD = 140, HARD_CAR = 130;             // closing speed that counts as a crash (walls, vehicles)
+  const HORN = 430;                             // how far the air horn carries
+  const MPH = 0.235, CORNER = 124;              // the speed it settles to in a square turn
 
   const KINDS = {                                // length, width, height, top speed
     sedan: [22, 11, 9, 100], hatch: [19, 11, 9.5, 98], suv: [24, 12, 11.5, 100], pickup: [25, 12, 11, 98], van: [27, 12, 14, 92],
@@ -56,24 +57,28 @@ const Engine = (() => {
   const laneOff = (seg, lane) => seg.lanes === 2 ? (lane ? 34.5 : 11.5) : LANE / 2;
 
   // One tick of the truck's own motion.
-  // input: { ang: heading to steer for, or null to brake } or, in wheel mode, { wheel: true, gas, brake, steer }. halt > 0 overrides it.
+  // input: { ang: heading to steer for, or null to brake, cap: speed limit } or, in wheel mode, { wheel: true, gas, brake, steer,
+  // hold: heading to settle on while the wheel is centred }. halt > 0 overrides it.
   function roll(p, input, g, soft, halt) {
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
     let vf = p.vx * ca + p.vy * sa, vl = -p.vx * sa + p.vy * ca;
-    const top = soft ? TRUCK.softMax : TRUCK.max * (0.88 + 0.12 * g), lat = 350 * (0.45 + 0.55 * g), speed = Math.abs(vf);
-    const wMax = Math.min(2.9, lat / Math.max(speed, 1));
+    const top = soft ? TRUCK.softMax : TRUCK.max * (0.88 + 0.12 * g), lat = 430 * (0.45 + 0.55 * g), speed = Math.abs(vf);
+    const wMax = Math.min(3.3, lat / Math.max(speed, 1));
     let wt = 0, go = 0, stop = 0;
     if (halt) stop = halt;
     else if (input.wheel) {
-      wt = input.steer * wMax * Math.min(1, speed / 46) * (vf < -2 ? -1 : 1);
-      if (input.brake) { if (vf > 6) stop = 1; else go = -1; } else if (input.gas) { if (vf < -6) stop = 1; else go = 1; } else stop = 0.16;
+      wt = input.steer * wMax * Math.max(input.gas || input.brake ? 0.4 : 0, Math.min(1, speed / 46)) * (vf < -2 ? -1 : 1);
+      p.sw = input.steer ? (p.sw || 0) + DT : 0;
+      if (!input.steer && input.hold !== undefined && vf > 20) wt = clamp(wrap(input.hold - p.a) * 5, -1, 1) * wMax;
+      if (p.sw > 0.16 && !input.brake && vf > 138 * (0.5 + 0.5 * g)) stop = 0.62;        // holding a turn eases off by itself
+      else if (input.brake) { if (vf > 6) stop = 1; else go = -1; } else if (input.gas) { if (vf < -6) stop = 1; else go = 1; } else stop = 0.16;
     } else if (input.ang === null || input.ang === undefined) stop = 0.85;
     else {
       const diff = wrap(input.ang - p.a), ad = Math.abs(diff);
       wt = clamp(diff * 7, -1, 1) * wMax;
       // Easing off in corners: the sharper the turn asked for, the lower the speed it settles to
-      const cap = ad < 0.42 ? top : ad > 2.3 ? 40 : 128 * (0.5 + 0.5 * g) + (0.9 - Math.min(ad, 0.9)) * 150;
-      if (vf > cap + 6) stop = 0.62; else go = ad > 2.3 ? 0.35 : 1;
+      const cap = ad < 0.42 ? top : ad > 2.3 ? 40 : CORNER * (0.5 + 0.5 * g) + (0.9 - Math.min(ad, 0.9)) * 110;
+      if (vf > Math.min(cap, input.cap || 999) + 6) stop = 0.62; else go = ad > 2.3 ? 0.35 : 1;
     }
     p.w += (wt - p.w) * Math.min(1, 11 * DT);
     if (go > 0) vf += go * TRUCK.accel * (0.55 + 0.45 * g) * Math.max(0, 1 - Math.max(0, vf) / top) * 1.18 * DT;
@@ -83,7 +88,7 @@ const Engine = (() => {
     p.braking = stop > 0.3 && vf > 8;
     p.a = wrap(p.a + p.w * DT);
     // Tyres: sideways speed bleeds off at a rate set by the road's grip
-    vl *= Math.exp(-(g > 0.95 ? 9.5 : g > 0.85 ? 7.5 : g > 0.7 ? 5 : 4) * (soft ? 0.7 : 1) * DT);
+    vl *= Math.exp(-(g > 0.95 ? 12 : g > 0.85 ? 9.5 : 7) * (soft ? 0.7 : 1) * DT);
     const c2 = Math.cos(p.a), s2 = Math.sin(p.a), wx = ca * vf - sa * vl, wy = sa * vf + ca * vl;
     // Turning swings the nose first; the body keeps its old direction until the tyres catch it
     const f2 = wx * c2 + wy * s2, l2 = -wx * s2 + wy * c2, keep = Math.sign(f2 || 1) * Math.hypot(f2, l2 * 0.75);
@@ -95,8 +100,8 @@ const Engine = (() => {
     constructor(city) {
       this.city = city; this.time = 0; this.t = 0; this.events = [];
       this.crashes = 0; this.knocked = 0; this.top = 0; this.done = null;   // 'arrived' | 'wrecked'
-      this.alarm = false;
-      this.grip = city.cond.grip;
+      this.alarm = false; this.deaf = -9;
+      this.grip = 1 - (1 - city.cond.grip) * 0.6;    // slick, not hopeless
       const R = this.R = rngOf(city.seed ^ 0x51ED);
       const st = city.station;
       this.truck = { x: st.x, y: st.y, a: st.a, vx: 0, vy: 0, w: 0, stun: 0, cool: 0, slip: 0, braking: false, horn: false, scrape: 0 };
@@ -107,7 +112,9 @@ const Engine = (() => {
       this.free = [];                            // vehicles that have been hit
       this.lanes = city.segs.map(() => [[], [], [], []]);
       for (const n of city.nodes) { n.occ = []; n.walk = []; }
-      this.parked = city.parked.map((p, i) => this.vehicle(R.weigh(MIX.slice(0, 5)), { x: p.x, y: p.y, a: p.a, parked: true, id: 5000 + i }));
+      // No parking at a corner, or across from the station doors
+      const clear = p => Math.abs(p.x - st.x) + Math.abs(p.y - st.y) > 150 && !city.nodes.some(n => Math.abs(p.x - n.x) < n.hx + 48 && Math.abs(p.y - n.y) < n.hy + 48);
+      this.parked = city.parked.filter(clear).map((p, i) => this.vehicle(R.weigh(MIX.slice(0, 5)), { x: p.x, y: p.y, a: p.a, parked: true, id: 5000 + i }));
       for (const c of this.parked) this.parkedGrid.add(c, c.x - 14, c.y - 14, c.x + 14, c.y + 14);
       this.gates = city.segs.filter(s => s.on && s.railAt >= 0).map(s => ({ seg: s, down: 0, broken: false, q: s.axis === 1 ? s.road.c : s.road.c }));
       this.spawnCars(); this.spawnPeople();
@@ -199,18 +206,23 @@ const Engine = (() => {
       return gap;
     }
 
-    // Does this driver hear the siren, and have they reacted yet?
+    // Does this driver hear the siren, and have they reacted yet? The horn gets through to everyone at once.
     hearing(c, ca, sa) {
-      const p = this.truck, dx = p.x - c.x, dy = p.y - c.y;
-      let want = false;
-      if (this.live && dx < 340 && dx > -340 && dy < 340 && dy > -340) {
+      const p = this.truck, dx = p.x - c.x, dy = p.y - c.y; let want = false, blast = false;
+      if (this.live && dx < 460 && dx > -460 && dy < 460 && dy > -460) {
         const lon = dx * ca + dy * sa, lat = Math.abs(-dx * sa + dy * ca), pv = p.vx * ca + p.vy * sa;
-        if (lat < 62 && lon > -300 && lon < 250) want = !(pv > 30 && lon > 34) && !(pv < -30 && lon < -34);
-        if (want) c.alert += DT * (p.horn && Math.abs(lon) < 270 ? 7 : 1);
+        if (lat < 62) { if (lon > -430 && lon < 300) want = !(pv > 30 && lon > 34) && !(pv < -30 && lon < -34); }
+        else if (Math.abs(c.node.x - p.x) + Math.abs(c.node.y - p.y) < 330) want = true;          // waiting in a side street
+        blast = p.horn && want && dx * dx + dy * dy < HORN * HORN;
+        if (blast) { if (!c.blast) this.events.push({ type: 'heard', car: c }); c.blast = 2.4; c.alert = Math.max(c.alert, c.react + 0.9); } else if (want) c.alert += DT;
+        if (want && !c.blast && c.react > 3 && c.alert < c.react && dx * p.vx + dy * p.vy < 0 && dx * dx + dy * dy < 102400 && (lat < 62 || c.v > 25 && c.seg.len - c.s < 90)) this.deaf = this.time;                 // someone the horn would help with
       }
-      if (!want) c.alert = Math.max(0, Math.min(c.alert, c.react + 0.9) - DT);
+      c.blast = Math.max(0, (c.blast || 0) - DT);
+      if (!want && !c.blast) c.alert = Math.max(0, Math.min(c.alert, c.react + 0.9) - DT);
       c.yielding = c.alert > c.react;
     }
+    // Room to pull right over: nothing parked alongside
+    kerb(c, ca, sa) { for (const o of this.parkedGrid.near(c.x, c.y, 46, this.scratch2)) if (!o.free) { const dx = o.x - c.x, dy = o.y - c.y, lon = dx * ca + dy * sa, lat = -dx * sa + dy * ca; if (lat > 0 && lat < 34 && lon > -c.L / 2 - 14 && lon < c.L / 2 + 26) return false; } return true; }
 
     stepCar(c, lead) {
       const d = headingOf(c.seg, c.dir), ca = DIRS[d][0], sa = DIRS[d][1], jam = c.seg.jam;
@@ -223,13 +235,17 @@ const Engine = (() => {
       if (line > -6 && line < 90 && !this.mayEnter(c, line)) gap = Math.min(gap, line);
       if (seg.railAt >= 0) { const at = (c.dir > 0 ? seg.railAt : seg.len - seg.railAt) - 34 - half - c.s; if (at > -4 && at < 90 && this.trainNear(seg.road.c, 3.2)) gap = Math.min(gap, at); }
       gap = Math.min(gap, this.ahead(c, ca, sa) - 7);
-      if (this.alarm && seg === this.city.station.front.seg) { const at = (c.dir > 0 ? this.city.station.front.s : seg.len - this.city.station.front.s) - 58 - half - c.s; if (at > -30) gap = Math.min(gap, at); }
+      if (this.alarm && seg === this.city.station.front.seg) { const at = (c.dir > 0 ? this.city.station.front.s : seg.len - this.city.station.front.s) - 118 - half - c.s; if (at > -8) gap = Math.min(gap, at); }
       let want = 0;
-      if (c.yielding) { want = seg.lanes === 2 ? 5.5 : c.W > 13 ? 4.2 : 6; vt = c.yo < want - 0.6 ? Math.min(vt, 30) : 0; }
+      if (c.yielding) {
+        want = seg.lanes === 2 ? 5.5 : c.W > 13 ? 4.2 : 6;
+        if (c.blast) { if (seg.lanes === 2) want = c.lane ? 6.5 : 10; else if (c.kt !== undefined && c.kt > this.time ? c.kerb : (c.kt = this.time + 0.25, c.kerb = this.kerb(c, ca, sa))) want = 13.5 - (c.W > 13 ? 2 : 0); }
+        vt = c.yo < want - 0.6 ? Math.min(vt, c.blast ? 44 : 30) : 0;
+      }
       vt = Math.min(vt, Math.max(0, gap) * 2.1);
       c.brake = vt < c.v - 4;
       c.v = vt > c.v ? Math.min(vt, c.v + 85 * DT) : Math.max(vt, c.v - 300 * DT);
-      const dy = clamp(want - c.yo, -13 * DT, (c.v > 8 ? 26 : 15) * DT); c.yo += dy;
+      const dy = clamp(want - c.yo, -13 * DT, (c.blast ? 58 : c.v > 8 ? 26 : 15) * DT); c.yo += dy;
       c.lean = (c.lean || 0) * 0.86 + clamp(dy / DT / Math.max(34, c.v), -0.3, 0.3) * 0.14;
       c.s += c.v * DT;
       if (c.s >= seg.len) this.enter(c); else this.pose(c);
@@ -239,7 +255,8 @@ const Engine = (() => {
       const n = c.node, d = headingOf(c.seg, c.dir), p = this.truck;
       // Keep the crossing clear for the engine. Drivers who haven't noticed the siren don't.
       const dx = n.x - p.x, dy = n.y - p.y, dist = Math.hypot(dx, dy);
-      if (this.live && dist < 270 && (dist < 85 || dx * p.vx + dy * p.vy > 0) && (c.react < 3 || p.horn)) { if (line > 4 || c.v < 30) return false; }
+      const v = Math.hypot(p.vx, p.vy), near = Math.max(270, v * 1.9);
+      if (this.live && dist < near && (dist < 95 || (dx * p.vx + dy * p.vy) > 0.8 * dist * v) && (c.react < 3 || c.blast)) { if (line > 4 || c.v < 30) return false; }
       if (n.sig) { const s = this.signal(n, c.seg.axis); if (s === 'r' || (s === 'a' && line > 24)) return false; }
       const dest = this.list(c.next.seg, c.next.dir, c.next.lane), last = dest[dest.length - 1];
       if (last && last.s - last.L / 2 < c.L + 8) return false;
@@ -269,13 +286,15 @@ const Engine = (() => {
     }
     stepTurn(c) {
       const q = c.path, dest = this.list(c.next.seg, c.next.dir, c.next.lane), last = dest[dest.length - 1];
-      let vt = q.straight ? c.vmax : 52, gap = 999;
+      if (c.blast) c.blast = Math.max(0, c.blast - DT);
+      const p = this.truck, px = c.node.x - p.x, py = c.node.y - p.y, rush = this.live && px * px + py * py < (p.horn ? 184900 : 78400);
+      let vt = rush ? (p.horn ? 128 : 84) : q.straight ? c.vmax : 52, gap = 999;          // already in the crossing: get out of the way
       if (last) gap = (1 - q.u) * q.len + last.s - last.L / 2 - c.L / 2 - 5;
       for (const o of c.node.occ) if (o !== c && o.path && o.path.d === q.d && o.path.lane === q.lane && o.path.u * o.path.len > q.u * q.len) gap = Math.min(gap, o.path.u * o.path.len - q.u * q.len - (o.L + c.L) / 2 - 4);
       gap = Math.min(gap, this.ahead(c, Math.cos(c.a), Math.sin(c.a)) - 5);
       vt = Math.min(vt, Math.max(0, gap) * 2.4);
       c.brake = vt < c.v - 4;
-      c.v = vt > c.v ? Math.min(vt, c.v + 90 * DT) : Math.max(vt, c.v - 300 * DT);
+      c.v = vt > c.v ? Math.min(vt, c.v + (rush ? 170 : 90) * DT) : Math.max(vt, c.v - 300 * DT);
       q.u += c.v * DT / q.len;
       if (q.u >= 1) {
         c.node.occ.splice(c.node.occ.indexOf(c), 1);
@@ -369,9 +388,42 @@ const Engine = (() => {
     }
 
     // ── The engine ───────────────────────────────────────────────
+    // Help for a thumb or a key that's nearly right (input.help). Heading straight along a street settles the engine on
+    // its middle; a turn asked for early waits for the crossing, and one asked for early or late still lands in the street.
+    assist(input) {
+      const p = this.truck, { city } = this, v = Math.hypot(p.vx, p.vy), Q = Math.PI / 2;
+      const want = input.wheel ? p.a : input.ang; if (want === null || want === undefined || v < 24) return input;
+      const q = Math.round(want / Q) & 3, off = Math.abs(wrap(want - q * Q)), g = 0.5 + 0.5 * this.grip;
+      const [fx, fy] = DIRS[q], h = this.here, axis = q % 2 ? 0 : 1;
+      // Aim for the middle of a street running along q
+      const along = (c, most) => { const e = axis === 1 ? (c - p.y - p.vy * 0.2) * fx : (p.x + p.vx * 0.2 - c) * fy, reach = 46 + v * 0.42; return q * Q + clamp(Math.atan2(e, reach), -most, most); };
+      if (input.wheel) {
+        if (input.steer || off > 0.5) return input;
+        const c = h.seg && h.seg.axis === axis ? h.seg.road.c : h.node && h.node.segs[q] ? h.node.segs[q].road.c : null;
+        return { ...input, hold: c === null ? q * Q : along(c, 0.3) };
+      }
+      if (off > 0.3) return input;
+      const mix = a => ({ ...input, ang: wrap(input.ang + wrap(a - input.ang) * (1 - off / 0.3)) });
+      if (h.seg && h.seg.axis === axis) return mix(along(h.seg.road.c, Math.abs(wrap(want - p.a)) > 0.5 ? 0.62 : 0.3));
+      const seg = h.node ? h.node.segs[q] : null;
+      if (h.node) return seg && !seg.closed ? mix(along(seg.road.c, 0.62)) : input;
+      if (!h.seg) return input;
+      // In a cross street, asking for a turn: which crossing is coming?
+      const t = h.seg.axis === 1 ? (p.vx > 0 ? 0 : 2) : (p.vy > 0 ? 1 : 3), [tx, ty] = DIRS[t];
+      if (Math.cos(p.a - t * Q) < 0.8) return input;
+      const node = city.nodes[t < 2 ? h.seg.b : h.seg.a], back = city.nodes[t < 2 ? h.seg.a : h.seg.b];
+      const D = (node.x - p.x) * tx + (node.y - p.y) * ty, gone = (p.x - back.x) * tx + (p.y - back.y) * ty;
+      if (gone < 95 && back.segs[q] && !back.segs[q].closed) return input;                    // just past the last one: braking round is up to the driver
+      const out = node.segs[q]; if (!out || out.closed) return input;
+      const corner = CORNER * g, swing = 40 + Math.min(v, corner + 20) * 0.34 / (0.4 + 0.6 * this.grip);
+      if (D > swing + v * 0.95) return input;
+      if (D > swing) return { ...input, ang: t * Q + clamp(Math.atan2(h.seg.axis === 1 ? (h.seg.road.c - p.y) * tx : (p.x - h.seg.road.c) * ty, 60 + v * 0.4), -0.3, 0.3), cap: corner + Math.max(0, D - swing) * 1.1 };
+      return mix(along(out.road.c, 0.62));
+    }
     stepTruck(input) {
       const p = this.truck; this.here = C.placeAt(this.city, p.x, p.y);
       p.stun = Math.max(0, p.stun - DT); p.cool = Math.max(0, p.cool - DT); p.horn = !!input.horn; p.scrape = Math.max(0, p.scrape - DT);
+      if (input.help && this.live && !this.done && p.stun <= 0) input = this.assist(input);
       roll(p, input, this.grip, this.here.soft, !this.live || this.done ? 1 : p.stun > 0 ? 0.5 : 0);
       this.top = Math.max(this.top, Math.hypot(p.vx, p.vy));
     }
@@ -383,11 +435,11 @@ const Engine = (() => {
       this.events.push({ type: 'crash', what, x, y, impact, n: this.crashes });
       if (this.crashes >= MAX_CRASHES) { this.done = 'wrecked'; this.events.push({ type: 'wrecked' }); }
     }
-    bounce(r, vx, vy, limit, what) {             // truck against something; (vx, vy) is the other thing's velocity
+    bounce(r, vx, vy, limit, what, give = 1.02) {  // truck against something; (vx, vy) is the other thing's velocity, give how much of a soft hit the truck feels
       const p = this.truck, vn = (p.vx - vx) * r.nx + (p.vy - vy) * r.ny;
       if (vn >= 0) return 0;
       const hit = -vn, hard = hit > limit, px = p.x - r.nx * 12, py = p.y - r.ny * 12;
-      p.vx -= r.nx * vn * (hard ? 1.32 : 1.02); p.vy -= r.ny * vn * (hard ? 1.32 : 1.02);
+      p.vx -= r.nx * vn * (hard ? 1.32 : give); p.vy -= r.ny * vn * (hard ? 1.32 : give);
       if (hard) { p.vx *= 0.45; p.vy *= 0.45; this.crash(what, px, py, hit); }
       else if (hit > 14) {
         p.vx *= 0.985; p.vy *= 0.985;
@@ -410,9 +462,9 @@ const Engine = (() => {
         const cvx = c.free ? c.vx : c.parked ? 0 : Math.cos(c.a) * c.v, cvy = c.free ? c.vy : c.parked ? 0 : Math.sin(c.a) * c.v;
         const share = c.pinned ? 1 : 0.35, before = { x: p.vx, y: p.vy };
         p.x += r.nx * r.depth * share; p.y += r.ny * r.depth * share;
-        const hit = this.bounce(r, cvx, cvy, HARD_CAR, c.kind);
+        const hit = this.bounce(r, cvx, cvy, HARD_CAR, c.kind, c.pinned ? 1.02 : c.L > 34 ? 0.55 : 0.3);      // twenty tons: a car it nudges goes flying
         const first = !c.free, lever = ((c.x - p.x) * r.ny - (c.y - p.y) * r.nx) * 0.02, heavy = c.L > 34 ? 0.55 : 1;
-        this.knock(c, -r.nx * hit * 0.95 * heavy + (first ? before.x * 0.12 + cvx * 0.4 : 0), -r.ny * hit * 0.95 * heavy + (first ? before.y * 0.12 + cvy * 0.4 : 0), clamp(lever * hit * 0.03, -4, 4));
+        this.knock(c, -r.nx * hit * 1.05 * heavy + (first ? before.x * 0.12 + cvx * 0.4 : 0), -r.ny * hit * 1.05 * heavy + (first ? before.y * 0.12 + cvy * 0.4 : 0), clamp(lever * hit * 0.03, -4, 4));
         c.x -= r.nx * r.depth * (1 - share + 0.02); c.y -= r.ny * r.depth * (1 - share + 0.02);
       };
       for (const c of this.parkedGrid.near(p.x, p.y, 44, this.scratch)) if (!c.free) hitCar(c);
@@ -456,7 +508,7 @@ const Engine = (() => {
       this.stepTruck(input);
       if (!this.done) this.collide();
       const p = this.truck, z = this.city.fire.zone;
-      for (const f of this.scatter) { const d = Math.hypot(f.x - p.x, f.y - p.y); f.up = d < 130 ? Math.min(1, f.up + DT * 1.2) : Math.max(0, f.up - DT * 0.12); }
+      for (const f of this.scatter) { const d = Math.hypot(f.x - p.x, f.y - p.y); f.up = d < (this.live && p.horn ? 300 : 130) ? Math.min(1, f.up + DT * 1.2) : Math.max(0, f.up - DT * 0.12); }
       if (this.live && p.x > z.x0 && p.x < z.x1 && p.y > z.y0 && p.y < z.y1) { this.done = 'arrived'; this.events.push({ type: 'arrive' }); }
     }
     // Let the town settle before a run. For the last few seconds the station's own signal holds the street clear.
@@ -469,11 +521,10 @@ const Engine = (() => {
   const savedFor = (seconds, par) => { let n = 5; for (const k of SAVE_AT) if (seconds > par * k) n--; return n; };
   const finalTime = (t, crashes) => t + crashes * CRASH_S;
 
-  // ── A driver for testing ───────────────────────────────────────
-  // Knows the driving distance to the fire from every corner. Ten times a second it plays a few dozen steering
-  // plans forward with the truck's own physics, against where the traffic is heading, and takes the best one.
-  function bot(world, skill = 1) {
-    const { city } = world, F = city.fire.front, goal = F.seg, gs = goal.lo + F.s, cost = city.nodes.map(() => 1e9), via = city.nodes.map(() => -1); let tick = 0, plan = { ang: null }, bad = 0;
+  // ── Finding the way ────────────────────────────────────────────
+  // look(x, y) gives [driving distance left to the fire, way to go, way to go after the next corner]. Directions are 0 E, 1 S, 2 W, 3 N.
+  function navigator(world) {
+    const { city } = world, F = city.fire.front, goal = F.seg, gs = goal.lo + F.s, cost = city.nodes.map(() => 1e9), via = city.nodes.map(() => -1);
     const id = new Map(city.nodes.map((n, i) => [n, i])), len = s => (s.hi - s.lo + 60) * (s.jam ? 1.5 : 1), open = s => s && s.on && !s.closed, along = (s, x, y) => s.axis === 1 ? x : y;
     cost[goal.a] = gs - goal.lo + 30; cost[goal.b] = goal.hi - gs + 30; via[goal.a] = goal.axis === 1 ? 0 : 1; via[goal.b] = goal.axis === 1 ? 2 : 3;
     for (const done = new Set(); ;) {
@@ -481,7 +532,6 @@ const Engine = (() => {
       for (let d = 0; d < 4; d++) { const s = city.nodes[k].segs[d]; if (!open(s) || s === goal) continue; const o = s.a === k ? s.b : s.a, c = cost[k] + len(s); if (c < cost[o]) { cost[o] = c; via[o] = (d + 2) % 4; } }
     }
     const back = s => s.axis === 1 ? 2 : 3, fwd = s => s.axis === 1 ? 0 : 1;
-    // [distance left, way to go, way to go after the next corner]
     const look = (x, y) => {
       const h = C.placeAt(city, x, y); let s = h.seg;
       if (s) {
@@ -494,6 +544,14 @@ const Engine = (() => {
       const f = city.station.front.seg, near = Math.hypot(x - city.station.x, y - city.station.y) < 150; if (near) { const e = look(f.axis === 1 ? city.station.x : f.road.c, f.axis === 1 ? f.road.c : city.station.y), off = Math.abs((f.axis === 1 ? y : x) - f.road.c), dir = f.axis === 1 ? (y < f.road.c ? 1 : 3) : (x < f.road.c ? 0 : 2); return [e[0] + off * 1.3, dir, e[1]]; }
       return [null, 0, 0];
     };
+    return { look, cost, via };
+  }
+
+  // ── A driver for testing ───────────────────────────────────────
+  // Knows the driving distance to the fire from every corner. Ten times a second it plays a few dozen steering
+  // plans forward with the truck's own physics, against where the traffic is heading, and takes the best one.
+  function bot(world, skill = 1) {
+    const { city } = world, { look } = navigator(world); let tick = 0, plan = { ang: null }, bad = 0;
     // Off the road (a cut corner, a car park): the last road position plus the way back to it
     const on = { x: world.truck.x, y: world.truck.y, l: 1e4 }, left = (x, y) => { const l = look(x, y)[0]; return l === null ? on.l + 10 + Math.hypot(x - on.x, y - on.y) * 1.2 : l; };
     const near = [], props = [];
@@ -528,7 +586,7 @@ const Engine = (() => {
     };
   }
 
-  return { World, bot, savedFor, finalTime, overlap, wrap, headingOf, laneOff, DT, TRUCK, CRASH_S, MAX_CRASHES, MPH, SAVE_AT, KINDS };
+  return { World, bot, navigator, savedFor, finalTime, overlap, wrap, headingOf, laneOff, DT, TRUCK, CRASH_S, MAX_CRASHES, MPH, SAVE_AT, KINDS };
 })();
 
 if (typeof module !== 'undefined') module.exports = Engine;

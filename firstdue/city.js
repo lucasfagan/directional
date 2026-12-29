@@ -553,7 +553,7 @@ const City = (() => {
     for (let q = 0; q < 11 && q < pool.length; q++) jam(pool[q]);
     best = route(city, st.front, f);
     if (!best || best.par < 30 || best.par > 47) return null;
-    city.route = best; city.par = Math.round(best.par * { clear: 0.95, fog: 1, rain: 1.12, snow: 1.3 }[cond.sky] * 10) / 10;   // wet and icy roads are slower
+    city.route = best; city.par = Math.round(best.par * { clear: 0.8, fog: 0.8, rain: 0.83, snow: 0.86 }[cond.sky] * 10) / 10;   // wet and icy roads are slower
 
     // ── Street furniture and parked cars ─────────────────────────
     const prop = (kind, x, y, o) => props.push({ id: props.length, kind, x, y, r: { lamp: 1.6, signal: 1.8, hydrant: 2.2, bin: 2.4, mail: 2.4, bench: 3, cone: 2, meter: 1.4, sign: 1.4 }[kind] || 2, ...o });

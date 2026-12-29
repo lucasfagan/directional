@@ -25,14 +25,14 @@ if (!isMainThread) {
     } catch (e) { parentPort.postMessage({ d, error: e.stack }); }
   }
 } else {
-  const n = arg('days', 60), from = arg('from', 1) - 1, cores = Math.max(1, Math.min(6, os.cpus().length - 2)), all = [];
+  const n = arg('days', 60), from = arg('from', 1) - 1, cores = Math.max(1, Math.min(14, os.cpus().length - 3)), all = [];
   const days = Array.from({ length: n }, (_, i) => from + i);
   await Promise.all(Array.from({ length: cores }, (_, c) => new Promise((ok, no) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { days: days.filter((_, i) => i % cores === c), skill: arg('skill', 1) } });
     w.on('message', m => all.push(m)); w.on('error', no); w.on('exit', ok);
   })));
   all.sort((a, b) => a.d - b.d);
-  const errors = all.filter(r => r.error || r.par < 26 || r.par > 63);
+  const errors = all.filter(r => r.error || r.par < 23 || r.par > 42);
   if (process.argv.includes('--verbose')) for (const r of all) console.log(r.error ? `#${r.d + 1} ${r.error}` : `#${r.d + 1} ${r.town} ${r.sky} ${r.kind} par ${r.par} time ${r.t.toFixed(1)} (${(r.t / r.par).toFixed(2)}) ${r.done || 'STUCK at ' + r.at} ${r.crashes.join(' ')}${r.still > 3 ? ` stood ${r.still.toFixed(0)}s` : ''}`);
   const ok = all.filter(r => r.done === 'arrived'), med = a => a.sort((x, y) => x - y)[a.length >> 1];
   console.log(`${all.length} towns: ${ok.length} arrived, ${all.filter(r => r.done === 'wrecked').length} wrecked, ${all.filter(r => !r.done && !r.error).length} stuck, ${errors.length} bad`);

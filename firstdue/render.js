@@ -357,7 +357,7 @@ void main(){
       if (kind === 'taxi') P(c, ca, sa, cx, 0, H, 2.6, 6, 2, '#fff3c4', M.LAMP);
       if (kind === 'police') { P(c, ca, sa, 0, 0, 3, 9, W + 0.4, 2.6, '#20242b'); P(c, ca, sa, cx, -2.4, H, 2.4, 4, 1.6, '#d8443c'); P(c, ca, sa, cx, 2.4, H, 2.4, 4, 1.6, '#3f7fe0'); }
     }
-    const hz = c.free && flash(1.2);
+    const hz = c.free && flash(1.2) || c.blast > 0 && flash(3);
     for (const s of [-1, 1]) {
       P(c, ca, sa, f - 0.2, s * (W / 2 - 2), 3.4, 1.2, 2.6, 1.8, hz ? '#ffae2a' : '#fff4d0', on && night > 0.2 || hz ? M.EMIT : 0);
       P(c, ca, sa, -f + 0.2, s * (W / 2 - 2), 3.6, 1.2, 2.8, 1.8, hz ? '#ffae2a' : c.brake || c.v < 3 ? '#ff4030' : '#a02a22', hz || on && (c.brake || night > 0.2) ? M.EMIT : 0);
@@ -428,6 +428,7 @@ void main(){
       sway = CALM ? 2 : Math.min(13, 5 + e.impact * 0.045);
     } else if (e.type === 'scrape') { for (let q = 0; q < 5; q++) puff(e.x, e.y, rnd(3, 9), rnd(-70, 70), rnd(-70, 70), rnd(10, 60), 1.3, 0, rnd(0.18, 0.4), '#ffd35a', 'spark', 1, 200); }
     else if (e.type === 'gate') { for (let q = 0; q < 14; q++) puff(e.x, e.y, 8, rnd(-90, 90), rnd(-90, 90), rnd(20, 90), rnd(1.5, 4), 0, rnd(0.5, 1), q % 2 ? '#d8443c' : '#f4f0e6', 'chip', 1, 260); }
+    else if (e.type === 'heard') { if (bits.length < 900) bits.push({ kind: 'bang', car: e.car, x: e.car.x, y: e.car.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0.75 }); }
     else if (e.type === 'prop') {
       const o = e.prop, k = Math.min(1.3, e.speed / 170);
       bits.push({ kind: 'prop', prop: o, x: o.x, y: o.y, z: 2, vx: e.vx * 1.05 + rnd(-26, 26), vy: e.vy * 1.05 + rnd(-26, 26), vz: 40 + 60 * k, a: Math.atan2(e.vy, e.vx), w: rnd(-7, 7), t: 0, life: 6, g: 240, long: ['lamp', 'signal', 'sign', 'meter'].includes(o.kind) });
@@ -446,7 +447,7 @@ void main(){
     if (marks.length > 1100) marks.splice(0, marks.length - 1100);
     if (skid && Math.random() < 0.5 && f.running) puff(t.x - c * 18, t.y - s * 18, 1, rnd(-9, 9), rnd(-9, 9), 7, 4, 10, 0.6, look.snowRoad > 0.4 ? '#f2f6fa' : '#a9a9ad', 'smoke', 0.42);
     if (world.done === 'wrecked' && Math.random() < 0.5) puff(t.x + c * 17, t.y + s * 17, 14, wx + rnd(-5, 5), wy + rnd(-5, 5), rnd(18, 28), 5, 8, 1.8, Math.random() < 0.5 ? '#3f4147' : '#77797f', 'smoke', 0.8);
-    if (world.crashes === 2 && !world.done && Math.random() < 0.12) puff(t.x + c * 20, t.y + s * 20, 14, wx, wy, 16, 3, 7, 1.1, '#8b8d92', 'smoke', 0.55);
+    if (world.crashes >= Engine.MAX_CRASHES - 2 && !world.done && Math.random() < 0.12) puff(t.x + c * 20, t.y + s * 20, 14, wx, wy, 16, 3, 7, 1.1, '#8b8d92', 'smoke', 0.55);
     for (const h of hoses) { h.t += dt; if (h.t < 14 && Math.abs(h.x - view.x) < view.w && Math.abs(h.y - view.y) < view.h) for (let q = 0; q < 2; q++) puff(h.x + rnd(-1, 1), h.y + rnd(-1, 1), 3, rnd(-16, 16), rnd(-16, 16), rnd(95, 135) * Math.max(0.3, 1 - h.t / 16), 2.4, 1, 1.1, Math.random() < 0.5 ? '#bfe6f5' : '#8fcfe8', 'water', 0.9, 190); }
     // The fire
     const g = fire.g, near = Math.abs(fire.x - view.x) < view.w / 2 + 260 && Math.abs(fire.y - view.y) < view.h / 2 + 260;
@@ -468,6 +469,9 @@ void main(){
   function drawBits() {
     for (const m of marks) dyn[QUAD].add(m.x, m.y, m.soft ? 2.6 : 0.14, m.l, 2.4, 0, Math.cos(m.a), Math.sin(m.a), m.soft ? (look.snow ? 0xa9a08e : 0x7a6a48) : look.snowRoad > 0.4 ? 0x7d858e : 0x25272b, M.SMOKE, 0, m.k * (look.snowRoad > 0.4 ? 175 : 150), 1);
     for (const b of bits) {
+      if (b.kind === 'bang') {                         // a flat "!" over a driver the horn got through to
+        const o = b.car, z = o.H + 9, k = Math.min(1, b.t * 9) * (b.t > b.life - 0.12 ? 0.6 : 1), up = -3 - 5 * k;
+        P(o, 1, 0, 0, up, z, 7.5 * k, 16 * k, 1, '#1d1f24'); P(o, 1, 0, 0, up - 2.6 * k, z + 1.2, 3.6 * k, 7.4 * k, 1, '#ffd23c', M.EMIT); P(o, 1, 0, 0, up + 4.8 * k, z + 1.2, 3.6 * k, 3.2 * k, 1, '#ffd23c', M.EMIT); continue; }
       if (b.kind === 'prop') { if (b.t > 5 && flash(6)) continue; if (b.long && b.t > 0.12) P(b, Math.cos(b.a), Math.sin(b.a), 0, 0, b.z, b.prop.kind === 'meter' ? 9 : b.prop.kind === 'sign' ? 14 : 27, 1.6, 1.6, '#4a5057'); else PROP[b.prop.kind](b.prop, b.x, b.y, b.z); continue; }
       const k = b.t / b.life, s = Math.max(0.6, b.s + b.grow * b.t), a = b.kind === 'smoke' ? b.a * (1 - k) * Math.min(1, b.t * 8) : b.kind === 'flame' ? 1 - k * 0.6 : 1;
       if (b.kind === 'flame' || b.kind === 'spark') P(b, 1, 0, 0, 0, b.z, s, s, s, b.col, M.EMIT);
@@ -576,6 +580,9 @@ void main(){
         P(o, ax, ay, -9, 0, z, 9 + grow, 4 + grow, 1.2, col, mt);
         for (let q = 0; q < 6; q++) P(o, ax, ay, -4 + q * 1.9, 0, z, 2 + grow, 13 - q * 2.3 + grow, 1.2, col, mt);
       }
+    }
+    if (t.horn && f.siren) {                           // sound waves off the front bumper
+      for (let q = 0; q < 3; q++) { const u = (now * 1.5 + q / 3) % 1, r = 34 + u * 250, n = Math.round(9 + u * 22), al = 255 * (1 - u * 0.85) * Math.min(1, u * 6); for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * 1.5, k = Math.cos(f.ta + a), m = Math.sin(f.ta + a); const o = { x: tr.x + k * r, y: tr.y + m * r }, l = r * 1.5 / n; P(o, k, m, 0, 0, 19, 8 + u * 3, l + 1, 1, '#2a2118', M.SMOKE, al * 0.55, i * 7 + q); P(o, k, m, 0, 0, 20.4, 3.4 + u * 2, l + 1, 1, '#ffc52e', M.SMOKE, al, 40 + i * 5 + q); } }
     }
     drawBits();
 

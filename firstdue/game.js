@@ -12,6 +12,7 @@
   const progressKey = d => `firstdue_progress_${d}`, postedKey = d => `firstdue_posted_${d}`, pathKey = d => `firstdue_path_${d}`;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const { World, savedFor, finalTime, CRASH_S, MAX_CRASHES, MPH, SAVE_AT, DT } = Engine;
+  const GO_HINT = TOUCH ? 'Drag to steer' : 'Up arrow to go';
   const WARM = 8;                                // seconds the town runs before the engine leaves
 
   const $ = id => document.getElementById(id), $$ = q => [...document.querySelectorAll(q)];
@@ -20,7 +21,7 @@
   const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const del = k => { try { localStorage.removeItem(k); } catch {} };
   const history = () => { const h = get(STORE, []); return Array.isArray(h) ? h : []; };
-  const settings = Object.assign({ sound: true, wheel: false }, get(SETTINGS, {}));
+  const settings = Object.assign({ sound: true }, get(SETTINGS, {}));
   const clampN = City.clamp;
   const mmss = s => { const t = Math.round(s * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}`; };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -62,7 +63,7 @@
     if (p && p.t > 0) resumeFrom(p);
     keys.clear(); stick.id = null; horn = false; paused = false;
     $('lamps').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i < world.crashes));
-    setState('drive'); hud(true); Sound.start(); Sound.sfx.tones(); shout(`<b>${run.count}</b>${TOUCH ? 'Drag to steer' : 'Hold an arrow key'}`, 900);
+    setState('drive'); hud(true); Sound.start(); Sound.sfx.tones(); shout(`<b>${run.count}</b>${GO_HINT}`, 900);
   }
   // A reload mid-run picks up where it left off: the town is wound forward and the engine put back.
   function resumeFrom(p) {
@@ -76,15 +77,13 @@
   }
 
   // ── Input ──────────────────────────────────────────────────────
-  // Point mode (touch, and keys by default): hold the way you want to go, let go to brake.
+  // Touch: point the way you want to go, let go to brake. Keys drive like a car: up is always forward.
   const keys = new Set(), stick = { id: null, x: 0, y: 0, ang: null }; let horn = false;
   const DIR_KEYS = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   function input() {
     const h = horn || keys.has('horn');
-    if (stick.id !== null) return { ang: stick.ang, horn: h };
-    if (settings.wheel) return { wheel: true, gas: keys.has('u'), brake: keys.has('d'), steer: (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), horn: h };
-    const x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
-    return { ang: x || y ? Math.atan2(y, x) : null, horn: h };
+    if (stick.id !== null || TOUCH && !keys.size) return { ang: stick.ang, horn: h, help: true };
+    return { wheel: true, gas: keys.has('u'), brake: keys.has('d'), steer: (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), horn: h, help: true };
   }
   // Streets run square to the screen, so a thumb that's nearly straight counts as straight.
   function snap(a) { const q = Math.round(a / (Math.PI / 2)) * Math.PI / 2, d = a - q, dead = 0.17, m = Math.PI / 4; return Math.abs(d) < dead ? q : q + Math.sign(d) * (Math.abs(d) - dead) / (m - dead) * m; }
@@ -144,7 +143,7 @@
     if (!run) { world.step({ ang: null }, false); world.events.length = 0; return; }
     if (run.phase === 'count') {
       run.countT += DT; const every = run.back ? 0.6 : 0.8;
-      if (run.countT >= every) { run.countT = 0; run.count--; if (run.count > 0) { shout(`<b>${run.count}</b>${run.back ? '' : TOUCH ? 'Drag to steer' : 'Hold an arrow key'}`, 700); Sound.sfx.tick(); } else { run.phase = 'drive'; shout('<b>Go</b>', 600); Sound.sfx.go(); } }
+      if (run.countT >= every) { run.countT = 0; run.count--; if (run.count > 0) { shout(`<b>${run.count}</b>${run.back ? '' : GO_HINT}`, 700); Sound.sfx.tick(); } else { run.phase = 'drive'; shout('<b>Go</b>', 600); Sound.sfx.go(); } }
       if (!run.back) world.step({ ang: null }, false);
       world.events.length = 0; return;
     }
@@ -188,7 +187,11 @@
   function draw(dt, k) {
     const t = world.truck, tx = prev.x + (t.x - prev.x) * k, ty = prev.y + (t.y - prev.y) * k, ta = prev.a + Engine.wrap(t.a - prev.a) * k, v = Render.view, speed = Math.hypot(t.vx, t.vy);
     let gx = tx, gy = ty, gz = 1, rate = 3.4;
-    if (state === 'drive' && run.phase !== 'scene') { gx += clampN(t.vx * 0.5, -v.w * 0.25, v.w * 0.25); gy += clampN(t.vy * 0.62, -v.h * 0.23, v.h * 0.21); gz = 1 + 0.10 * Math.min(1, speed / 238); }
+    if (state === 'drive' && run.phase !== 'scene') { 
+      // Look ahead, plus what the camera's own lag would lose. An upright phone is narrow, so it pulls back for driving sideways.
+      const w = v.w * cam.z, h = v.h * cam.z, side = clampN((v.h / v.w - 0.7) * 0.32, 0, 0.32);
+      gx += clampN(t.vx * 0.65, -w * 0.24, w * 0.24) + t.vx / rate; gy += clampN(t.vy * 0.65, -h * 0.2, h * 0.17) + t.vy / rate; gz = 1 + 0.10 * Math.min(1, speed / 238) + side * Math.min(1, Math.abs(t.vx) / 200);
+    }
     else if (run && run.phase === 'scene') { const ok = world.done === 'arrived', f = city.fire; if (ok) { gx = (tx + f.x) / 2; gy = (ty + f.y) / 2; } if (state === 'result') gy += v.h * (v.h > v.w ? 0.31 : 0.26); rate = 2; }
     else { gx = tx + 60 * Math.sin(world.time * 0.11); gy = ty + v.h * 0.12 + 50 * Math.sin(world.time * 0.07); rate = 1; }
     const q = 1 - Math.exp(-rate * dt); cam.x += (gx - cam.x) * q; cam.y += (gy - cam.y) * q; cam.z += (gz - cam.z) * (1 - Math.exp(-2 * dt));
@@ -207,6 +210,7 @@
   let signText = '', signT = 0;
   const floorsHTML = (el, saved) => { el.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < saved ? '' : 'burn'}"></i>`).join(''); };
   function hud(reset) {
+    hb.classList.toggle('want', run.phase === 'drive' && world.time - world.deaf < 0.35);
     const total = finalTime(world.t, world.crashes); $('clock').textContent = mmss(total - (total % 0.1));
     const lost = 5 - savedFor(total, city.par), lo = lost ? SAVE_AT[lost - 1] : 0.6, hi = SAVE_AT[lost], u = lost < 5 ? clampN((total / city.par - lo) / (hi - lo), 0, 1) : 0;
     [...$('floors').children].forEach((e, i) => { const k = 4 - i; e.className = k < lost ? 'burn' : k === lost ? 'lit' : ''; if (k === lost) e.style.setProperty('--p', Math.round(u * 100) + '%'); });
@@ -274,16 +278,16 @@
   // ── Start page ─────────────────────────────────────────────────
   const SKY = { clear: { day: 'Clear', dusk: 'Clear, sunset', night: 'Clear night', dawn: 'Clear, sunrise' }, rain: { day: 'Rain, slick roads', dusk: 'Rain, slick roads', night: 'Night rain, slick', dawn: 'Rain, slick roads' }, snow: { day: 'Snow, icy roads', dusk: 'Snow, icy roads', night: 'Night snow, icy', dawn: 'Snow, icy roads' }, fog: { day: 'Fog', dusk: 'Fog', night: 'Fog, night', dawn: 'Fog' } };
   const clockText = c => `${(c.clock[0] + 11) % 12 + 1}:${String(c.clock[1]).padStart(2, '0')} ${c.clock[0] < 12 ? 'AM' : 'PM'}`;
-  const STEER = () => TOUCH ? '<b>Drag anywhere to steer.</b> Let go to brake.' : settings.wheel ? '<b>Up is gas, down is brake,</b> left and right steer. <b>Space</b> is the horn.' : '<b>Hold the arrow key for the way you want to go.</b> Let go to brake. <b>Space</b> is the horn.';
+  const STEER = TOUCH ? '<b>Drag anywhere to steer.</b> Let go to brake.' : '<b>Up is gas, down is brake,</b> left and right steer.';
   function showStart() {
     run = null; Sound.stop(); loadTown(day); setState('start'); const i = city.incident, p = !TEST && get(progressKey(day), null);
     $('d-town').textContent = `${city.town}, ${clockText(city.cond)}`; $('d-wx').textContent = SKY[city.cond.sky][city.cond.time]; $('d-name').textContent = i.name; $('d-cause').textContent = i.cause; $('d-addr').textContent = i.address; $('d-cross').textContent = `between ${i.cross[0]} and ${i.cross[1]}`;
-    $('rules').innerHTML = `<li>${STEER()}</li><li><b>A crash adds ${CRASH_S} seconds.</b> Three and you’re out.</li><li><b>Plan now.</b> The clock starts when you roll.</li>`;
+    $('rules').innerHTML = `<li>${STEER}</li><li><b>${TOUCH ? 'Hold the horn' : 'Hold Space for the horn'}</b> to clear the road ahead.</li><li><b>Crashes add ${CRASH_S} s.</b> Five and you’re out.</li>`;
     $('btn-go').textContent = p && p.t > 0 ? `Keep going from ${mmss(finalTime(p.t, p.crashes))}` : 'Roll out'; $('btn-train').hidden = !!(p && p.t > 0);
     layoutMaps(); $('p-start').scrollTop = 0;
   }
   function layoutMaps() {
-    if (state === 'start') { const w = $('map-start').clientWidth; if (w) drawMap($('map-start'), w, Math.round(Math.min(w * 0.94, Math.max(190, innerHeight - (TOUCH ? 372 : 420)))), { names: true }); }
+    if (state === 'start') { const w = $('map-start').clientWidth; if (w) drawMap($('map-start'), w, Math.round(Math.min(w * 0.94, Math.max(190, innerHeight - (TOUCH ? 398 : 420)))), { names: true }); }
     if (state === 'result' && shown) { const w = $('map-result').clientWidth; if (w) drawMap($('map-result'), w, Math.round(w * 0.9), { names: true, best: city.route.pts, path: shown.path, crashAt: shown.crashAt }); }
   }
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layoutMaps, 120); });
@@ -300,7 +304,7 @@
     const kind = r ? r.kind : 'day', mine = kind === 'day'; shown = { path: r ? r.path : get(pathKey(e.dayIndex), null), crashAt: r ? r.crashAt : get(pathKey(e.dayIndex) + '_x', []) };
     $('r-label').textContent = kind === 'train' ? 'Practice' : `First Due #${e.puzzleNum}${kind === 'again' ? ', again for fun' : ''}`; $('r-where').textContent = city.town;
     $('r-time').textContent = e.done ? mmss(e.total) : 'Out of service'; $('r-time').classList.toggle('small', !e.done);
-    $('r-sum').textContent = !e.done ? `Third crash, ${plural(e.short, 'block')} from ${city.incident.name}. Another engine took the call.` : e.crashes ? `${mmss(e.drive)} of driving, plus ${e.crashes * CRASH_S} seconds for ${e.crashes === 1 ? 'a crash' : `${e.crashes} crashes`}, to ${city.incident.address}.` : `To ${city.incident.address} without a crash.`;
+    $('r-sum').textContent = !e.done ? `${e.crashes === 3 ? 'Third' : 'Fifth'} crash, ${plural(e.short, 'block')} from ${city.incident.name}. Another engine took the call.` : e.crashes ? `${mmss(e.drive)} of driving, plus ${e.crashes * CRASH_S} seconds for ${e.crashes === 1 ? 'a crash' : `${e.crashes} crashes`}, to ${city.incident.address}.` : `To ${city.incident.address} without a crash.`;
     floorsHTML($('r-floors'), e.saved); $('r-saved').textContent = savedLine(e);
     const h = history(), done = h.filter(x => x.done), gap = e.total - e.par; let facts = [[`${e.top} mph`, 'top speed'], [e.knocked, 'signs, lamps and hydrants hit']];
     if (e.done) facts.unshift([`${gap <= 0 ? '−' : '+'}${Math.abs(gap).toFixed(1)} s`, `next to an expert’s ${mmss(e.par)}`]);
@@ -314,7 +318,7 @@
   }
   function streak(h) { const s = new Set(h.map(e => e.dayIndex)); let d = today(), n = 0; if (!s.has(d)) d--; while (s.has(d)) { n++; d--; } return n; }
   const bar = e => '🏠'.repeat(e.saved) + '🔥'.repeat(5 - e.saved);
-  const shareText = (e, kind) => `🚒 First Due #${e.puzzleNum}${kind === 'again' ? ' (for fun)' : ''}\n${e.done ? `${mmss(e.total)} · ${e.crashes ? '💥'.repeat(e.crashes) : 'no crashes'}` : `💥💥💥 Out of service, ${plural(e.short, 'block')} short`}\n${bar(e)}\n${SHARE_URL}`;
+  const shareText = (e, kind) => `🚒 First Due #${e.puzzleNum}${kind === 'again' ? ' (for fun)' : ''}\n${e.done ? `${mmss(e.total)} · ${e.crashes ? '💥'.repeat(e.crashes) : 'no crashes'}` : `${'💥'.repeat(e.crashes)} Out of service, ${plural(e.short, 'block')} short`}\n${bar(e)}\n${SHARE_URL}`;
   function share(text) {
     if (navigator.share && TOUCH) navigator.share({ text }).catch(err => { if (err && err.name !== 'AbortError') copy(text); }); else copy(text);
   }
@@ -323,7 +327,7 @@
     navigator.clipboard ? navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'), old) : old();
   }
 
-  // Community stats: grade is tenths of a second, or X for a run that ended in a third crash.
+  // Community stats: grade is tenths of a second, or X for a run that ended out of service.
   const HEAD = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
   function post(e) {
     if (TEST || get(postedKey(e.dayIndex), false)) return;
@@ -350,7 +354,7 @@
     $('hist').innerHTML = h.length ? h.slice(0, 120).map(e => `<div class="hi"><span>#${e.puzzleNum}</span><span>${bar(e)}</span><b>${e.done ? mmss(e.total) : 'Out'}</b></div>`).join('') : '<p>No runs yet.</p>'; $('m-history').classList.add('open');
   }
   function showSound() { $$('[data-sound]').forEach(b => { b.textContent = 'icon' in b.dataset ? (settings.sound ? '🔊' : '🔇') : settings.sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }); Sound.on = settings.sound; }
-  function showSteer() { $('help-steer').innerHTML = TOUCH ? '<b>Drag anywhere to steer.</b> The engine heads the way your thumb points. Let go to brake. Slow down before corners.' : STEER() + ' Slow down before corners.'; $('opt-steer').hidden = TOUCH; $$('[data-wheel]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.wheel === '1') === settings.wheel))); }
+  function showSteer() { $('help-steer').innerHTML = TOUCH ? '<b>Drag anywhere to steer.</b> The engine heads the way your thumb points. Let go to brake. Point into a turn a little early and the engine takes it at the corner.' : STEER + ' Hold down when you’ve stopped to back up. Let go of the steering and the engine straightens out along the street.'; }
   function countdown() { const t = tzNow(), s = 86400 - (t.hour * 3600 + t.minute * 60 + t.second), p = n => String(n).padStart(2, '0'); $('next-in').textContent = `Next fire in ${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; }
 
   function boot() {
@@ -368,7 +372,6 @@
   $$('[data-help]').forEach(b => b.onclick = () => { showSteer(); $('m-help').classList.add('open'); });
   $$('[data-history]').forEach(b => b.onclick = showHistory);
   $$('[data-sound]').forEach(b => b.onclick = () => { settings.sound = !settings.sound; set(SETTINGS, settings); showSound(); if (settings.sound) { Sound.wake(); Sound.sfx.go(); } });
-  $$('[data-wheel]').forEach(b => b.onclick = () => { settings.wheel = b.dataset.wheel === '1'; set(SETTINGS, settings); showSteer(); if (state === 'start') showStart(); });
   $$('.overlay').forEach(o => o.addEventListener('click', e => { if (o.id !== 'm-pause' && (e.target === o || e.target.closest('[data-close]'))) o.classList.remove('open'); }));
   setInterval(() => { countdown(); if (!TEST && state === 'start' && today() !== day) boot(); }, 1000); countdown(); showSound();
 

@@ -17,7 +17,7 @@
   <link rel="canonical" href="https://directional.global/firstdue/">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚒</text></svg>">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@fontsource/jersey-10@5/files/jersey-10-latin-400-normal.woff2">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body data-state="load">
   <div id="stage"><canvas id="view" aria-label="The town, seen from above"></canvas></div>
@@ -25,7 +25,7 @@
   <!-- While driving -->
   <div id="hud" aria-hidden="true">
     <div class="h-left">
-      <div class="lamps" id="lamps"><i></i><i></i><i></i><span>crashes</span></div>
+      <div class="lamps" id="lamps"><span>💥</span><i></i><i></i><i></i><i></i><i></i></div>
       <div class="sign" id="sign"><b></b><small></small></div>
     </div>
     <div class="h-mid"><div id="clock">0:00.0</div><div class="floors" id="floors"><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -33,7 +33,7 @@
   </div>
   <div id="shout" role="status"></div>
   <div id="stick"><i></i></div>
-  <button id="horn" aria-label="Air horn">Horn</button>
+  <button id="horn" aria-label="Air horn">Horn<small>space</small></button>
   <button id="btn-pause" aria-label="Pause">II</button>
 
   <!-- Dispatch -->
@@ -90,11 +90,10 @@
     <p>There's one fire a day, and you're driving the engine. <b>Get there as fast as you can without crashing.</b></p>
     <p id="help-steer"></p>
     <p><b>Plan first.</b> The map shows closed roads and traffic jams before you leave. The clock starts when the engine rolls, not before.</p>
-    <p><b>Crashes cost 5 seconds each, and the third ends your run.</b> Scrapes and knocked-over hydrants only slow you down. People always jump clear.</p>
-    <p><b>Traffic pulls over for the siren,</b> so the middle of the road opens up. A few drivers don't notice. Use the horn on them. Trains don't stop for anyone.</p>
+    <p><b>Crashes cost 5 seconds each, and the fifth ends your run.</b> Only a hard hit counts. Scrapes, shoves and knocked-over hydrants just slow you down. People always jump clear.</p>
+    <p><b>Hold the horn to clear the road ahead.</b> Drivers pull over for the siren, but the horn makes them do it at once and move right to the side, stops the cross streets and empties the crossing. The button lights up when someone hasn't heard you. Trains don't stop for anyone.</p>
     <p>The longer you take, the more of the building burns. It's a new town, fire and weather every day at midnight Eastern, the same for everyone, and only your first run counts.</p>
     <p><i>First due</i> is what fire crews call the engine that's expected on scene first.</p>
-    <div class="opt" id="opt-steer"><span>Keyboard steering</span><button data-wheel="0">Point the way</button><button data-wheel="1">Like a car</button></div>
     <button class="btn main" data-close>Got it</button>
   </div></div>
   <div class="overlay" id="m-history"><div class="modal" role="dialog" aria-label="History">
@@ -106,10 +105,10 @@
   <div id="fail" hidden><p>This game draws with WebGL 2, which this browser doesn't have turned on. Try a current version of Safari, Chrome or Firefox.</p><p><a href="../games/">Other games</a></p></div>
   <div id="toast" role="status"></div>
 
-  <script src="city.js?v=1"></script>
-  <script src="engine.js?v=1"></script>
-  <script src="render.js?v=1"></script>
-  <script src="sound.js?v=1"></script>
-  <script src="game.js?v=1"></script>
+  <script src="city.js?v=2"></script>
+  <script src="engine.js?v=2"></script>
+  <script src="render.js?v=2"></script>
+  <script src="sound.js?v=2"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>
