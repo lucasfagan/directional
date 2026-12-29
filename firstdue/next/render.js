@@ -295,10 +295,12 @@ void main(){
       if (!s.on) continue;
       const h = s.axis === 1, c = s.road.c, r = (u0, u1, v0, v1, z, col, mat, seed) => h ? flat(s.lo + u0, c + v0, s.lo + u1, c + v1, z, col, mat, seed) : flat(c + v0, s.lo + u0, c + v1, s.lo + u1, z, col, mat, seed);
       const na = city.nodes[s.a], nb = city.nodes[s.b], a = na.sig ? 20 : 4, b = s.len - (nb.sig ? 20 : 4), dash = h ? M.DASHX : M.DASHY, zeb = h ? M.DASHY : M.DASHX, dh = City.LANE;
-      if (s.lanes === 2) { r(a, b, -1.7, -0.6, 0.1, Y, M.PLAIN); r(a, b, 0.6, 1.7, 0.1, Y, M.PLAIN); r(a, b, -23.6, -22.4, 0.1, WH, dash); r(a, b, 22.4, 23.6, 0.1, WH, dash); }
-      else { r(a, b, -0.6, 0.6, 0.1, Y, dash); if (!s.bridge) for (let u = 44 - 14; u < s.len - 30; u += 28) for (const q of [-1, 1]) r(u, u + 1, q > 0 ? dh : -dh - 7, q > 0 ? dh + 7 : -dh, 0.1, WH, M.PLAIN); }
-      if (na.sig) { r(3, 14, -s.half + 2, s.half - 2, 0.12, WH, zeb, 1); r(17, 19, h ? -s.half + (s.lanes === 1 ? 13 : 1) : 1, h ? -1 : s.half - (s.lanes === 1 ? 13 : 1), 0.12, WH, M.PLAIN); }
-      if (nb.sig) { r(s.len - 14, s.len - 3, -s.half + 2, s.half - 2, 0.12, WH, zeb, 1); r(s.len - 19, s.len - 17, h ? 1 : -s.half + (s.lanes === 1 ? 13 : 1), h ? s.half - (s.lanes === 1 ? 13 : 1) : -1, 0.12, WH, M.PLAIN); }
+      // Three lanes, the same on every street: dashes between them, a solid line down each side
+      for (const q of [-1, 1]) { for (let u = a + 6; u < b - 14; u += 34) r(u, u + 20, q * 12 - 1.1, q * 12 + 1.1, 0.1, '#f1f0ea', M.PLAIN); r(a, b, q * 36.4 - 0.7, q * 36.4 + 0.7, 0.1, WH, M.PLAIN); }
+      if (na.sig) r(3, 14, -s.half + 2, s.half - 2, 0.12, WH, zeb, 1); if (nb.sig) r(s.len - 14, s.len - 3, -s.half + 2, s.half - 2, 0.12, WH, zeb, 1);
+      // Stop lines, across the lanes that arrive at that end
+      const m = w.mid[s.id], arrive = (u, dir) => { const out = dir * (h ? 1 : -1), v0 = out > 0 ? (m === dir ? -11 : 13) : -35, v1 = out > 0 ? 35 : (m === dir ? 11 : -13); r(u, u + 2, v0, v1, 0.12, WH, M.PLAIN); };
+      if (na.sig) arrive(17, -1); if (nb.sig) arrive(s.len - 19, 1);
       if (s.bridge) {                               // railings and lamps over the water
         const w = city.blocks.find(q => q.kind === 'river').water, lo = (h ? w.x0 : w.y0) - s.lo, hi = (h ? w.x1 : w.y1) - s.lo;
         for (const q of [-1, 1]) { const v = c + q * (s.half + 1.5), u = s.lo + (lo + hi) / 2; h ? tall(BOX, u, v, 0, hi - lo + 8, 4, 7, '#a9a294', M.PLAIN) : tall(BOX, v, u, 0, 4, hi - lo + 8, 7, '#a9a294', M.PLAIN); for (let k = 0; k <= 4; k++) { const x = s.lo + lo + (hi - lo) * k / 4; tall(BOX, h ? x : v, h ? v : x, 0, 6, 6, 11, '#beb7a8', M.PLAIN); } }
@@ -353,6 +355,7 @@ void main(){
   const flash = (hz, ph = 0) => ((performance.now() / 1000 * hz + ph) % 1) < 0.5;
 
   function car(c, night) {
+    if (c.work) return dig(c);
     const ca = Math.cos(c.a), sa = Math.sin(c.a), { L, W, H, col, kind } = c, f = L / 2, on = !c.parked;
     wheels(c, ca, sa, W, [-f * 0.58, f * 0.58]);
     if (kind === 'truck' || kind === 'garbage') {
@@ -368,7 +371,7 @@ void main(){
       if (kind === 'taxi') P(c, ca, sa, cx, 0, H, 2.6, 6, 2, '#fff3c4', M.LAMP);
       if (kind === 'police') { P(c, ca, sa, 0, 0, 3, 9, W + 0.4, 2.6, '#20242b'); P(c, ca, sa, cx, -2.4, H, 2.4, 4, 1.6, '#d8443c'); P(c, ca, sa, cx, 2.4, H, 2.4, 4, 1.6, '#3f7fe0'); }
     }
-    const hz = (c.free || c.work) && flash(1.2) || c.blast > 0 && flash(3);
+    const hz = c.free && flash(1.2) || c.blast > 0 && flash(3);
     for (const s of [-1, 1]) {
       P(c, ca, sa, f - 0.2, s * (W / 2 - 2), 3.4, 1.2, 2.6, 1.8, hz ? '#ffae2a' : '#fff4d0', on && night > 0.2 || hz ? M.EMIT : 0);
       P(c, ca, sa, -f + 0.2, s * (W / 2 - 2), 3.6, 1.2, 2.8, 1.8, hz ? '#ffae2a' : c.brake || c.v < 3 ? '#ff4030' : '#a02a22', hz || on && (c.brake || night > 0.2) ? M.EMIT : 0);
@@ -377,9 +380,20 @@ void main(){
 
   // A sign that always faces the camera, made of flat boxes: [across, up, width, height, colour, glows]
   function board(x, y, z, parts, s = 1) { const c = Math.cos(view.yaw), n = Math.sin(view.yaw), o = { x, y }; parts.forEach(([a, b, w, h, col, em], i) => P(o, c, n, -i * 0.5, a * s, z + b * s, 0.4, w * s, h * s, col, em ? M.EMIT : 0)); }
-  const WARN = [[0, 0, 11, 15, '#1d1f24'], [0, 0.9, 9.2, 13.2, '#ff4a3a', 1], [0, 5.4, 2.8, 7.4, '#ffffff', 1], [0, 2, 2.8, 2.5, '#ffffff', 1]];
+  const NOENTRY = [[0, 0, 13, 18, '#f4f0e6'], [0, 1, 11, 16, '#e0362b', 1], [0, 2.5, 16, 13, '#f4f0e6'], [0, 3.5, 14, 11, '#e0362b', 1], [0, 7.2, 10, 3.6, '#ffffff', 1]];
 
-  const arrowBoard = s => [[0, 0, 25, 14, '#1d1f24'], [0, 0, 1.6, 0.1, '#1d1f24'], [-s * 2, 5.9, 12, 2.4, '#ffb52a', 1], [s * 3.6, 2.6, 2.4, 9, '#ffb52a', 1], [s * 5.8, 4.1, 2.4, 6, '#ffb52a', 1], [s * 8, 5.6, 2.4, 3, '#ffb52a', 1]], BOARD = { 1: arrowBoard(1), '-1': arrowBoard(-1) };
+  // Roadworks: one lane shut, end to end. Striped barriers across it, cones down the sides, a hole and someone in it.
+  function dig(c) {
+    const ca = Math.cos(c.a), sa = Math.sin(c.a), f = c.L / 2, on = flash(1.6, c.id % 3 / 3);
+    P(c, ca, sa, 0, 0, 0.15, c.L - 6, 18, 0.3, '#5a4632', M.DIRT); P(c, ca, sa, -9, 3, 0.4, 13, 10, 4, '#7a5d3f', M.DIRT); P(c, ca, sa, -9, 3, 4, 8, 6, 2.4, '#8a6b49', M.DIRT); P(c, ca, sa, 9, -2, 0.4, 14, 11, 0.4, '#221b15');
+    person(c.x + ca * 9 + sa * 2, c.y + sa * 9 - ca * 2, c.a + now % 6 * 0.2, 1, 0.4, 5 + c.id % 7, { coat: '#ee6a2c', stripe: true, helmet: '#f2d02c' });
+    for (const e of [-1, 1]) {
+      for (const q of [-8.5, 8.5]) P(c, ca, sa, e * f, q, 0.2, 5, 1.6, 6, '#3c4147');
+      for (const z of [4.4, 10]) for (let q = 0; q < 6; q++) P(c, ca, sa, e * f, -9.2 + q * 3.68, z, 1.6, 3.7, 4.2, (q + (z > 5 ? 1 : 0)) % 2 ? '#ffffff' : '#ff6a1f', on ? M.EMIT : 0);
+      for (const q of [-8.5, 8.5]) P(c, ca, sa, e * f, q, 14.2, 2.4, 2.4, 2.6, on ? '#ffb52a' : '#8a5a14', on ? M.EMIT : 0);
+    }
+    for (const e of [-1, 1]) for (let q = -1; q <= 1; q++) PROP.cone(null, c.x + ca * q * 14 - sa * e * 10.4, c.y + sa * q * 14 + ca * e * 10.4, 0.2);
+  }
 
   // The engine itself
   function engine(t, o = {}) {
@@ -445,7 +459,7 @@ void main(){
       sway = CALM ? 2 : Math.min(13, 5 + e.impact * 0.045);
     } else if (e.type === 'scrape') { for (let q = 0; q < 5; q++) puff(e.x, e.y, rnd(3, 9), rnd(-70, 70), rnd(-70, 70), rnd(10, 60), 1.3, 0, rnd(0.18, 0.4), '#ffd35a', 'spark', 1, 200); }
     else if (e.type === 'gate') { for (let q = 0; q < 14; q++) puff(e.x, e.y, 8, rnd(-90, 90), rnd(-90, 90), rnd(20, 90), rnd(1.5, 4), 0, rnd(0.5, 1), q % 2 ? '#d8443c' : '#f4f0e6', 'chip', 1, 260); }
-    else if (e.type === 'heard') { if (bits.length < 900) bits.push({ kind: 'bang', car: e.car, x: e.car.x, y: e.car.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0.75 }); }
+    else if (e.type === 'smash') { for (let q = 0; q < 34; q++) { const a = rnd(0, TAU), v = rnd(30, 150); puff(e.x + rnd(-20, 20), e.y + rnd(-20, 20), rnd(4, 12), Math.cos(a) * v + e.vx * 0.4, Math.sin(a) * v + e.vy * 0.4, rnd(50, 150), rnd(2, 4.4), 0, rnd(0.7, 1.4), ['#ff6a1f', '#ffffff', '#ff6a1f', '#7a5d3f'][q % 4], 'chip', 1, 260); } }
     else if (e.type === 'prop') {
       const o = e.prop, k = Math.min(1.3, e.speed / 170);
       bits.push({ kind: 'prop', prop: o, x: o.x, y: o.y, z: 2, vx: e.vx * 1.05 + rnd(-26, 26), vy: e.vy * 1.05 + rnd(-26, 26), vz: 40 + 60 * k, a: Math.atan2(e.vy, e.vx), w: rnd(-7, 7), t: 0, life: 6, g: 240, long: ['lamp', 'signal', 'sign', 'meter'].includes(o.kind) });
@@ -485,7 +499,6 @@ void main(){
   function drawBits() {
     for (const m of marks) dyn[QUAD].add(m.x, m.y, m.soft ? 2.6 : 0.14, m.l, 2.4, 0, Math.cos(m.a), Math.sin(m.a), m.soft ? (look.snow ? 0xa9a08e : 0x7a6a48) : look.snowRoad > 0.4 ? 0x7d858e : 0x25272b, M.SMOKE, 0, m.k * (look.snowRoad > 0.4 ? 175 : 150), 1);
     for (const b of bits) {
-      if (b.kind === 'bang') { const o = b.car, k = Math.min(1, b.t * 9); board(o.x, o.y, o.H + 5 + 5 * k, [[0, 0, 13, 12, '#1d1f24'], [0, 0.9, 11.2, 10.2, '#2fae60', 1], [-3.4, 4.4, 2, 2, '#ffffff', 1], [-1.8, 2.8, 2, 2, '#ffffff', 1], [-0.2, 4.2, 2, 2, '#ffffff', 1], [1.4, 5.8, 2, 2, '#ffffff', 1], [3, 7.4, 2, 2, '#ffffff', 1]], k); continue; }
       if (b.kind === 'prop') { if (b.t > 5 && flash(6)) continue; if (b.long && b.t > 0.12) P(b, Math.cos(b.a), Math.sin(b.a), 0, 0, b.z, b.prop.kind === 'meter' ? 9 : b.prop.kind === 'sign' ? 14 : 27, 1.6, 1.6, '#4a5057'); else PROP[b.prop.kind](b.prop, b.x, b.y, b.z); continue; }
       const k = b.t / b.life, s = Math.max(0.6, b.s + b.grow * b.t), a = b.kind === 'smoke' ? b.a * (1 - k) * Math.min(1, b.t * 8) : b.kind === 'flame' ? 1 - k * 0.6 : 1;
       if (b.kind === 'flame' || b.kind === 'spark') P(b, 1, 0, 0, 0, b.z, s, s, s, b.col, M.EMIT);
@@ -561,7 +574,7 @@ void main(){
     if (!f.hose && f.flame > 0) { const dx = F.x - E[0], dy = F.y - E[1], d = Math.hypot(dx, dy), k = Math.min(1, 820 / d), x = E[0] + dx * k, y = E[1] + dy * k, wx = Math.cos(city.cond.wind), wy = Math.sin(city.cond.wind), base = fg.h * k + E[2] * (1 - k) + 8, thick = look.fogR[1] < 800 ? 95 : 190;
       for (let q = 0; q < 13; q++) { const u = (q + (now * 0.35) % 1) / 13, z = base + u * 250, s = (17 + u * 62) * (0.75 + 0.35 * f.flame), a = thick * Math.min(1, u * 7) * (1 - u) + (u < 0.4 ? 30 : 0); dyn[BOX].add(x + wx * u * u * 120 + Math.sin(q * 2.4) * 9 * u, y + wy * u * u * 120, z, s, s, s * 0.8, 1, 0, u < 0.10 ? 0xd9602a : u < 0.22 ? 0x7a4a38 : u < 0.5 ? 0x4c4846 : 0x6a6664, M.SMOKE, q * 19 & 255, Math.max(0, Math.min(255, a)), 2); } }
 
-    for (const c of w.cars) if (inV(c.x, c.y, 40, 1000) && !clear(c.x, c.y)) { car(c, night); const near = Math.hypot(c.x - t.x, c.y - t.y); if (c.work && !f.hose) { const ca = Math.cos(t.a), sa = Math.sin(t.a), dx = c.x - t.x, dy = c.y - t.y, along = dx * ca + dy * sa, same = Math.cos(c.a - t.a); if (Math.abs(same) > 0.7 && along > -20 && along < 760 && Math.abs(-dx * sa + dy * ca) < 95) board(c.x, c.y, c.H + 5, BOARD[same > 0 ? c.pass : -c.pass], 0.95 + near / 700); } else if (c.risk && f.siren && near < 440) board(c.x, c.y, c.H + 7 + Math.abs(Math.sin(now * 6 + c.id)) * 3, WARN, 0.9 + near / 900); if (night > 0.2 && near < 620) light(c.x + Math.cos(c.a) * c.L / 2, c.y + Math.sin(c.a) * c.L / 2, 92, c.a, 0.42 * night, 0.38 * night, 0.27 * night, 0.36); }
+    for (const c of w.cars) if (inV(c.x, c.y, 40, 1000) && !clear(c.x, c.y)) { car(c, night); const near = Math.hypot(c.x - t.x, c.y - t.y); if (c.work) { if (!f.hose && w.fr && c.seg.road === w.fr.road && (c.x - t.x) * w.fr.x + (c.y - t.y) * w.fr.y > 10) board(c.x, c.y, 17, NOENTRY, 0.8 + near / 620); if (night > 0.2) light(c.x, c.y, 70, 0, 0.5 * night, 0.3 * night, 0.08 * night); } else if (night > 0.2 && near < 620) light(c.x + Math.cos(c.a) * c.L / 2, c.y + Math.sin(c.a) * c.L / 2, 92, c.a, 0.42 * night, 0.38 * night, 0.27 * night, 0.36); }
     for (const c of w.parkedGrid.near(view.x, view.y, view.r, [])) if (!c.free && inV(c.x, c.y, 40, 760) && !clear(c.x, c.y)) car(c, night);
     for (const c of w.free) if (inV(c.x, c.y) && !clear(c.x, c.y)) { car(c, night); if (flash(1.2)) light(c.x, c.y, 44, 0, 0.4, 0.25, 0.04); if (!c.parked && Math.hypot(c.vx, c.vy) < 6) person(c.x - Math.sin(c.a) * 12, c.y + Math.cos(c.a) * 12, Math.atan2(t.y - c.y, t.x - c.x), 1, 0.2, c.seed, { wave: 2 }); }
     const wet = look.rain;
@@ -609,11 +622,11 @@ void main(){
     if (f.siren || f.hose) { const spin = now * (CALM ? 1.6 : 4.4), k = (0.3 + 0.6 * night) * (f.hose ? 0.5 : 1); light(tr.x, tr.y, 190, spin, 0.95 * k, 0.05 * k, 0.03 * k, 0.4); light(tr.x, tr.y, 190, spin + Math.PI, 0.95 * k, 0.05 * k, 0.03 * k, 0.4); light(tr.x, tr.y, 150, -spin * 0.8 + 1, 0.5 * k, 0.5 * k, 0.55 * k, 0.3); light(tr.x, tr.y, 85, 0, 0.25 * k, 0.04 * k, 0.03 * k); }
     // Paint on the road: where the engine will go, and where the satnav would turn
     const chev = (x, y, a, col, al, big) => { const c = Math.cos(a), s = Math.sin(a), o = { x, y }; for (const q of [-1, 1]) { const b = a + q * 2.45, bc = Math.cos(b), bs = Math.sin(b); dyn[BOX].add(x + bc * big * 0.5 + c * big * 0.4, y + bs * big * 0.5 + s * big * 0.4, 0.5, big * 1.2, big * 0.5, 0.4, bc, bs, col, M.SMOKE, 3, al, 2); } };
-    if (f.path) for (const [x, y, a, al, turn] of f.path) chev(x, y, a, turn ? 0xffc52e : 0xffffff, al, turn ? 11 : 8.5);
-    if (f.tip) for (const [x, y, a, al] of f.tip) chev(x, y, a, 0x38b6ff, al, 14);
-    if (t.horn && f.siren) {                           // sound waves off the front bumper
-      for (let q = 0; q < 3; q++) { const u = (now * 1.6 + q / 3) % 1, r = 34 + u * 270, n = Math.round(9 + u * 20), al = 255 * (1 - u * 0.85) * Math.min(1, u * 6); for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * 0.95, k = Math.cos(f.ta + a), m = Math.sin(f.ta + a), o = { x: tr.x + k * r, y: tr.y + m * r }, l = r * 0.95 / n; P(o, k, m, 0, 0, 9, 2.4 + u * 2, l + 1, 2.6 + u * 3, '#ffc52e', M.SMOKE, al, 40 + i * 5 + q); } }
-    }
+    // The strip ahead is the engine's own lane: white when it's clear, red when it's about to hit something, blue round a turn
+    if (f.path) for (const [x, y, a, al, kind] of f.path) dyn[QUAD].add(x, y, 0.3, 16.5, 17, 0, Math.cos(a), Math.sin(a), kind === 'hit' ? 0xff3a2a : kind === 'turn' ? 0x1f9dff : 0xffffff, M.SMOKE, 0, al, 1);
+    if (f.path) f.path.forEach(([x, y, a, al, kind], i) => { if (kind === 'turn' && i % 2 === 0) chev(x, y, a, 0xffffff, 255, 10); });
+    if (f.tip) for (const [x, y, a, al] of f.tip) chev(x, y, a, 0x38b6ff, al, 17);
+    if (t.horn && f.siren && f.lane) for (let q = 0; q < 6; q++) { const u = (now * 2.2 + q / 6) % 1, i = 1 + u * (f.lane.length - 2), k = Math.floor(i), p = f.lane[k]; dyn[BOX].add(p[0], p[1], 7, 3 + u * 3, 21, 3.4, Math.cos(p[2]), Math.sin(p[2]), 0xffc52e, M.SMOKE, q * 31, 255 * (1 - u * 0.7), 2); }      // the horn, rolling down that lane
     drawBits();
 
     // The town, in view

@@ -9,12 +9,13 @@ const Paper = (() => {
     taxi: ['Taxi Commission', 'Form T-4', 'Damage to a licensed cab'], van: ['Parcel Claims Office', 'Form P-9', 'Late, crushed or missing deliveries'], truck: ['Parcel Claims Office', 'Form P-12', 'Very crushed deliveries'],
     bus: ['Transit Authority', 'Form 88', 'Making a bus late'], garbage: ['Department of Sanitation', 'Form G-2', 'Unplanned rubbish collection'], police: ['Police Department', 'Form 10-50', 'Please explain yourself'],
     train: ['The Railway', 'Form RR-1', 'Engine struck by an engine'], hydrant: ['Water Department', 'Form H2-O', 'Loss of one hydrant'],
+    dig: ['Public Works', 'Form W-3', 'Driving through a hole in progress'],
     car: ['Motor Pool', 'Form 27-B', 'Contact with a private car'],
   };
-  const KIND = { sedan: 'car', hatch: 'hatchback', suv: 'SUV', pickup: 'pickup', van: 'van', truck: 'box truck', taxi: 'taxi', bus: 'bus', garbage: 'garbage truck', police: 'police car', hydrant: 'hydrant', train: 'train', tree: 'tree', lamp: 'lamp post' };
+  const KIND = { sedan: 'car', hatch: 'hatchback', suv: 'SUV', pickup: 'pickup', van: 'van', truck: 'box truck', taxi: 'taxi', bus: 'bus', garbage: 'garbage truck', police: 'police car', hydrant: 'hydrant', dig: 'road works', train: 'train', tree: 'tree', lamp: 'lamp post' };
   const COLS = { '#e9e7e1': 'White', '#c9ccd0': 'Silver', '#3a3f47': 'Grey', '#2f5d9e': 'Blue', '#a8332c': 'Red', '#7a8a94': 'Grey', '#d8d2c0': 'Cream', '#20242b': 'Black', '#4b7a63': 'Green', '#b9803a': 'Bronze', '#6d5c8a': 'Purple', '#8fb3c9': 'Pale blue', '#f4f2ec': 'White', '#d8a13a': 'Yellow', '#4c7fb0': 'Blue', '#b0483c': 'Red', '#6b8f5e': 'Green', '#c4a02f': 'Yellow', '#3f7fae': 'Blue', '#c04a3f': 'Red' };
-  const PLAIN = ['sedan', 'hatch', 'suv', 'pickup', 'van', 'truck'], ODD = ['taxi', 'bus', 'garbage', 'police', 'hydrant', 'tree', 'lamp'];
-  const FIXED = { taxi: '#efb82e', garbage: '#5d8a55', police: '#eef0f2', hydrant: '#d8443c', train: '#3f6f9a', tree: '#4b7a4b', lamp: '#4a5057' };
+  const PLAIN = ['sedan', 'hatch', 'suv', 'pickup', 'van', 'truck'], ODD = ['taxi', 'bus', 'garbage', 'police', 'hydrant', 'dig', 'tree', 'lamp'];
+  const FIXED = { taxi: '#efb82e', garbage: '#5d8a55', police: '#eef0f2', hydrant: '#d8443c', dig: '#ff6a1f', train: '#3f6f9a', tree: '#4b7a4b', lamp: '#4a5057' };
   const hasCol = k => !FIXED[k], name = (k, c) => hasCol(k) ? `${COLS[c] || 'Grey'} ${KIND[k]}` : KIND[k][0].toUpperCase() + KIND[k].slice(1);
 
   // Side view of a thing, in fat pixels, 32 x 16
@@ -31,6 +32,7 @@ const Paper = (() => {
     else if (k === 'bus') { r(1, 2, 30, 11, col); for (let i = 0; i < 6; i++) r(3 + i * 4, 4, 3, 4, GL); r(27, 4, 3, 8, GL); r(1, 10, 30, 1, 'rgba(0,0,0,0.25)'); wheel(5); wheel(22); }
     else if (k === 'train') { r(0, 3, 32, 10, col); for (let i = 0; i < 5; i++) r(2 + i * 6, 5, 4, 3, GL); r(0, 10, 32, 1, '#e8c02c'); for (let i = 0; i < 5; i++) r(2 + i * 6, 13, 3, 2, D); r(0, 15, 32, 1, '#8c9299'); }
     else if (k === 'hydrant') { r(13, 4, 6, 10, col); r(12, 3, 8, 2, col); r(14, 1, 4, 2, '#e8b52c'); r(10, 7, 12, 3, '#e8b52c'); r(11, 14, 10, 2, col); }
+    else if (k === 'dig') { for (const y of [3, 8]) for (let i = 0; i < 7; i++) r(2 + i * 4, y, 4, 4, (i + (y > 5 ? 1 : 0)) % 2 ? '#fff' : col); r(5, 12, 2, 4, D); r(25, 12, 2, 4, D); r(4, 1, 3, 2, '#ffb52a'); r(25, 1, 3, 2, '#ffb52a'); }
     else if (k === 'tree') { r(15, 10, 3, 6, '#6b4a30'); r(9, 3, 15, 7, col); r(12, 1, 9, 3, col); r(12, 4, 4, 2, '#6ea06a'); }
     else if (k === 'lamp') { r(12, 2, 2, 14, col); r(12, 1, 9, 2, col); r(18, 3, 4, 2, '#ffe9a0'); r(10, 15, 6, 1, col); }
   }

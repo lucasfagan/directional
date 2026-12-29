@@ -1,6 +1,6 @@
 // First Due, next version: the simulation. A World runs one town at a fixed 60 steps a second.
-// The engine drives itself down the street it's on. The driver picks where on the road to be (right, middle, or against
-// the traffic), when to turn, and when to spend the horn. Traffic, signals, trains and people carry on around it.
+// Every street has three lanes: right, middle, and left (against the traffic). The engine drives itself; the driver picks
+// the lane, says when to turn, and has a horn that moves cars out of the lane it's in. Hitting anything at speed is a crash.
 // No DOM: shared by the page and tools/firstdue/next.mjs.
 
 const Engine = (() => {
@@ -12,16 +12,16 @@ const Engine = (() => {
 
   // A loaded engine: slow to gather speed, so keeping it is the whole game
   const TRUCK = { L: 50, W: 17, top: 190, accel: 100, corner: 94, ease: 125, brake: 235 };
-  const HARD = 92;                               // closing speed that counts as a crash
-  const HORN = 430, AIR_S = 2.2, FILL_S = 13;     // how far the horn carries, how long a full tank lasts, how long it takes to fill
-  const MOOD = { deaf: 0.13, freeze: 0.13, slow: 0.16 };
-  const WORKS = 0.5;                             // share of blocks with something parked in the road
+  const HARD = 70, JAM_V = 112;                  // closing speed that counts as a crash; how fast it dares go between queues
+  const SIGHT = 400, HORN = 340, AIR_S = 1.8, FILL_S = 11;     // how far the horn carries, how long a full tank lasts, how long it takes to fill
+  const MOOD = { deaf: 0.2, freeze: 0.14, slow: 0.16 };
+  const WORKS = 0.55, WIDE = 0.25;               // share of blocks with roadworks in them, and how many of those close two lanes
   const MPH = 0.235;
-  const SPOTS = { 1: [-12.5, 0, 12.5], 2: [-33, 0, 33] };       // left, middle and right of the street, by lanes each way
+  const SPOTS = [-LANE, 0, LANE];                // left, middle, right
 
   const KINDS = {                                // length, width, height, top speed
     sedan: [22, 11, 9, 100], hatch: [19, 11, 9.5, 98], suv: [24, 12, 11.5, 100], pickup: [25, 12, 11, 98], van: [27, 12, 14, 92],
-    taxi: [22, 11, 9, 108], truck: [38, 14, 19, 84], garbage: [38, 15, 19, 66], bus: [54, 15, 18, 78], police: [23, 11, 9, 104],
+    taxi: [22, 11, 9, 108], truck: [38, 14, 19, 84], garbage: [38, 15, 19, 66], bus: [54, 15, 18, 78], police: [23, 11, 9, 104], dig: [56, 20, 9, 0],
   };
   const MIX = [['sedan', 30], ['hatch', 18], ['suv', 20], ['pickup', 10], ['van', 8], ['taxi', 9], ['truck', 5], ['garbage', 1.4], ['bus', 4], ['police', 1.2]];
   const PAINT = ['#e9e7e1', '#c9ccd0', '#3a3f47', '#2f5d9e', '#a8332c', '#7a8a94', '#d8d2c0', '#20242b', '#4b7a63', '#b9803a', '#6d5c8a', '#8fb3c9'];
@@ -58,7 +58,7 @@ const Engine = (() => {
   }
 
   const headingOf = (seg, dir) => seg.axis === 1 ? (dir > 0 ? 0 : 2) : (dir > 0 ? 1 : 3);
-  const laneOff = (seg, lane) => seg.lanes === 2 ? (lane ? 34.5 : 11.5) : LANE / 2;
+  const laneOff = (seg, lane) => lane ? 0 : LANE;            // traffic: lane 0 is the outside one, lane 1 the middle
 
   class World {
     constructor(city) {
@@ -76,9 +76,9 @@ const Engine = (() => {
       for (const p of city.props) this.props.add(p, p.x, p.y, p.x, p.y);
       this.free = [];                            // vehicles that have been hit
       this.lanes = city.segs.map(() => [[], [], [], []]);
+      this.mid = city.segs.map(() => R.yes(0.5) ? 1 : -1);      // which way the middle lane runs, block by block
       for (const n of city.nodes) { n.occ = []; n.walk = []; }
-      // No parking at a corner, or across from the station doors
-      const clear = p => Math.abs(p.x - st.x) + Math.abs(p.y - st.y) > 150 && !city.nodes.some(n => Math.abs(p.x - n.x) < n.hx + 48 && Math.abs(p.y - n.y) < n.hy + 48);
+      const clear = p => !C.placeAt(city, p.x, p.y).road;       // car parks only: the street has three lanes and no parking
       this.parked = city.parked.filter(clear).map((p, i) => this.vehicle(R.weigh(MIX.slice(0, 5)), { x: p.x, y: p.y, a: p.a, parked: true, id: 5000 + i }));
       for (const c of this.parked) this.parkedGrid.add(c, c.x - 14, c.y - 14, c.x + 14, c.y + 14);
       this.gates = city.segs.filter(s => s.on && s.railAt >= 0).map(s => ({ seg: s, down: 0, broken: false, q: s.road.c }));
@@ -104,11 +104,11 @@ const Engine = (() => {
       const busy = { day: 1, dusk: 1.15, night: 0.6, dawn: 0.8 }[city.cond.time];
       for (const seg of city.segs) {
         if (!seg.on || seg.closed || seg === city.station.front.seg) continue;
-        for (const dir of [1, -1]) for (let lane = 0; lane < seg.lanes; lane++) {
-          const gap = seg.jam ? 42 : (seg.lanes === 2 ? 235 : 390) / busy;
+        for (const dir of [1, -1]) for (let lane = 0; lane < (seg.jam ? 1 : this.ways(seg, dir)); lane++) {
+          const gap = seg.jam ? 42 : (lane ? 400 : 370) / busy;
           for (let s = seg.len - 26 - R.f() * gap; s > 24; s -= seg.jam ? R.n(36, 60) : Math.max(60, gap * R.n(0.5, 1.5))) {
             if (seg.railAt >= 0 && Math.abs((dir > 0 ? s : seg.len - s) - seg.railAt) < 50) continue;
-            let kind = R.weigh(MIX); if (kind === 'bus' && (seg.lanes === 1 || lane === 0)) kind = 'sedan';
+            let kind = R.weigh(MIX); if (kind === 'bus' && lane) kind = 'sedan';
             const c = this.vehicle(kind, { seg, dir, lane, s, id: this.cars.length });
             if (seg.jam && c.L > 40) continue;
             c.v = c.vmax * 0.6; this.pickTurn(c); this.pose(c); this.cars.push(c); this.list(seg, dir, lane).push(c);
@@ -116,20 +116,21 @@ const Engine = (() => {
         }
       }
     }
-    // Vehicles that are staying put: deliveries, bin lorries, breakdowns. No horn moves them. They're always mid-block, with
-    // an arrow board you can read from a block away, and there's always a clear way round.
+    // Roadworks: a lane, sometimes two, closed in the middle of a block. No horn moves them. There's always a lane left open.
     spawnWorks() {
       const { city } = this, R = rngOf(city.seed ^ 0x3C6EF), goal = city.fire.front.seg; this.works = [];
       for (const seg of city.segs) {
-        if (!seg.on || seg.closed || seg.jam || seg === city.station.front.seg || seg.len < 200 || !R.yes(WORKS)) continue;
-        const dir = R.yes(0.62) ? 1 : -1, lane = seg.lanes === 2 ? (R.yes(0.6) ? 0 : 1) : 0, s = R.n(92, seg.len - 92), at = dir > 0 ? s : seg.len - s;
-        if (seg.railAt >= 0 && Math.abs(at - seg.railAt) < 95 || seg === goal && Math.abs(at - city.fire.front.s) < 95) continue;
-        const c = this.vehicle(R.weigh(seg.lanes === 2 ? [['truck', 4], ['van', 2], ['bus', 2], ['garbage', 2]] : [['truck', 3], ['van', 4], ['garbage', 2]]), { seg, dir, lane, s, id: 9000 + seg.id, work: true, vmax: 0 }), l = this.list(seg, dir, lane);
-        for (let i = l.length - 1; i >= 0; i--) if (Math.abs(l[i].s - s) < 62) { this.cars.splice(this.cars.indexOf(l[i]), 1); l.splice(i, 1); }
-        c.yo = seg.lanes === 2 ? 0 : 1.5; this.pickTurn(c); this.pose(c); this.cars.push(c); this.works.push(c); l.push(c); l.sort((a, b) => b.s - a.s);
-        c.pass = seg.lanes === 2 && lane === 0 ? 1 : -1;               // which side of it is open, for someone driving the same way: 1 right, -1 left
+        if (!seg.on || seg.closed || seg.jam || seg.bridge || seg === goal || seg === city.station.front.seg || seg.len < 200 || !R.yes(WORKS)) continue;
+        const u = seg.len * R.n(0.44, 0.56); if (seg.railAt >= 0 && Math.abs(u - seg.railAt) < 95) continue;      // u: along the block, east or south
+        const one = R.weigh([[0, 5], [1, 2.5], [-1, 2.5]]), shut = R.yes(WIDE) ? (one ? [one, 0] : [0, R.yes(0.5) ? 1 : -1]) : [one], mid = this.mid[seg.id];
+        for (const q of shut) {                      // q: 0 the middle, 1 the lane on the right for someone going east or south, -1 the other
+          const dir = q || mid, lane = q ? 0 : 1, s = dir > 0 ? u : seg.len - u, l = this.list(seg, dir, lane), c = this.vehicle('dig', { seg, dir, lane, s, id: 9000 + seg.id * 3 + q, work: true, vmax: 0 });
+          for (let i = l.length - 1; i >= 0; i--) if (Math.abs(l[i].s - s) < 70) { this.cars.splice(this.cars.indexOf(l[i]), 1); l.splice(i, 1); }
+          this.pickTurn(c); this.pose(c); this.cars.push(c); this.works.push(c); l.push(c); l.sort((a, b) => b.s - a.s);
+        }
       }
     }
+    ways(seg, dir) { return this.mid[seg.id] === dir && seg !== this.city.station.front.seg ? 2 : 1; }          // lanes for traffic going this way. The middle is kept clear outside the station.
     list(seg, dir, lane) { return this.lanes[seg.id][(dir > 0 ? 0 : 2) + lane]; }
 
     pickTurn(c) {
@@ -138,13 +139,13 @@ const Engine = (() => {
         const s = node.segs[e];
         if (!s || s.closed || e === (d + 2) % 4) continue;
         const left = e === (d + 3) % 4, right = e === (d + 1) % 4;
-        const ok = c.seg.lanes === 1 || (left ? c.lane === 0 : right ? c.lane === 1 : true);
+        const ok = this.ways(c.seg, c.dir) === 1 || (left ? c.lane === 1 : right ? c.lane === 0 : true);
         opts.push([{ seg: s, d: e, left, right }, ok ? (left ? 0.9 : right ? 1.2 : 3.2) : 0.0001]);
       }
       c.node = node;
       c.next = opts.length ? this.R.weigh(opts) : { seg: c.seg, d: (d + 2) % 4, left: true };
       c.next.dir = c.next.d < 2 ? 1 : -1;
-      c.next.lane = c.next.seg.lanes === 1 ? 0 : c.next.left ? 0 : c.next.right ? 1 : c.seg.lanes === 2 ? c.lane : this.R.i(0, 1);
+      c.next.lane = this.ways(c.next.seg, c.next.dir) === 1 || c.next.seg.jam ? 0 : c.next.left ? 1 : c.next.right ? 0 : c.lane || (this.R.yes(0.35) ? 1 : 0);
     }
     pose(c) {
       const d = headingOf(c.seg, c.dir), [fx, fy] = DIRS[d], off = laneOff(c.seg, c.lane) + c.yo, seg = c.seg;
@@ -190,24 +191,24 @@ const Engine = (() => {
       return gap;
     }
 
-    // Does this driver hear the siren, and have they reacted yet? The horn gets through to everyone at once.
+    // Does this driver hear the siren, and have they reacted yet? The horn gets through at once, but only to whoever is in the engine's lane.
     hearing(c, ca, sa) {
-      const p = this.truck, dx = p.x - c.x, dy = p.y - c.y; let want = false, blast = false; c.risk = false;
+      const p = this.truck, dx = p.x - c.x, dy = p.y - c.y; let want = false, blast = false;
       if (this.live && dx < 480 && dx > -480 && dy < 480 && dy > -480) {
         const lon = dx * ca + dy * sa, lat = Math.abs(-dx * sa + dy * ca), pv = p.vx * ca + p.vy * sa;
         if (lat < 62) { if (lon > -430 && lon < 330) want = !(pv > 20 && lon > 34) && !(pv < -20 && lon < -34); }
         else if (Math.abs(c.node.x - p.x) + Math.abs(c.node.y - p.y) < 330) want = true;          // waiting in a side street
-        blast = p.horn && want && dx * dx + dy * dy < HORN * HORN;
-        if (blast) { if (!c.blast) this.events.push({ type: 'heard', car: c }); c.blast = 2.8; c.alert = Math.max(c.alert, c.react + 0.9); if (c.mood === 'freeze') c.mood = ''; } else if (want) c.alert += DT;
-        // Worth a warning: ahead of the engine and not getting out of the way
-        c.risk = want && !c.blast && dx * p.vx + dy * p.vy < 0 && (lat < 62 ? c.mood !== '' : c.mood === 'deaf' && c.v > 25 && c.seg.len - c.s < 130);
+        const f = this.fr; if (p.horn && f && c.seg.road === f.road) { const l = -dx * f.x - dy * f.y; blast = l > 8 && l < HORN && Math.abs(f.lat(c.x, c.y) - this.aim) < 15; }
+        if (blast) { if (!c.blast) this.events.push({ type: 'heard', car: c }); c.blast = 2.6; c.alert = Math.max(c.alert, Math.min(c.react, 9) + 0.9); if (c.mood) { c.mood = ''; c.react = 0.2; } } else if (want) c.alert += DT;
       }
       c.blast = Math.max(0, (c.blast || 0) - DT);
       if (!want && !c.blast) c.alert = Math.max(0, Math.min(c.alert, c.react + 0.9) - DT);
-      c.yielding = c.alert > c.react;
+      c.yielding = c.blast > 0 || c.alert > c.react;
     }
-    // Room to pull right over: nothing parked alongside
-    kerb(c, ca, sa) { for (const o of this.parkedGrid.near(c.x, c.y, 46, this.scratch2)) if (!o.free) { const dx = o.x - c.x, dy = o.y - c.y, lon = dx * ca + dy * sa, lat = -dx * sa + dy * ca; if (lat > 0 && lat < 34 && lon > -c.L / 2 - 14 && lon < c.L / 2 + 26) return false; } return true; }
+    // A car in the middle lane: is there a gap beside it to pull into? If it's been honked at, whoever is beside it makes one.
+    room(c) { let ok = true; const f = this.fr, l = f && c.seg.road === f.road ? (c.x - this.truck.x) * f.x + (c.y - this.truck.y) * f.y : -1; if (l > 0 && l < SIGHT && Math.abs(f.lat(c.x - Math.sin(c.a) * LANE, c.y + Math.cos(c.a) * LANE) - this.aim) < 15) return false; for (const o of this.list(c.seg, c.dir, 0)) if (Math.abs(o.s - c.s) < (o.L + c.L) / 2 + 9 && (o.work || o.yo < 13)) { if (c.blast && !o.work) { o.blast = Math.max(o.blast || 0, 2.2); o.alert = Math.max(o.alert, Math.min(o.react, 9) + 0.9); o.mood = ''; o.react = Math.min(o.react, 0.2); } ok = false; } if (!ok) return false; for (const o of this.list(c.seg, c.dir, 1)) if (o !== c && o.yo > 8 && Math.abs(o.s - c.s) < (o.L + c.L) / 2 + 9) return false; return true; }
+    // Pushed up onto the kerb, a car takes the hydrant with it
+    mount(c) { for (const o of this.props.near(c.x, c.y, 24, this.scratch2)) { if (o.hit || o.kind === 'signal') continue; const dx = o.x - c.x, dy = o.y - c.y, ca = Math.cos(c.a), sa = Math.sin(c.a); if (Math.abs(dx * ca + dy * sa) < c.L / 2 + 1 && Math.abs(-dx * sa + dy * ca) < c.W / 2 + 1) { o.hit = true; this.knocked++; this.events.push({ type: 'prop', prop: o, vx: ca * c.v - sa * 40, vy: sa * c.v + ca * 40, speed: 60 }); } } }
 
     stepCar(c, lead) {
       const d = headingOf(c.seg, c.dir), ca = DIRS[d][0], sa = DIRS[d][1], jam = c.seg.jam;
@@ -215,8 +216,9 @@ const Engine = (() => {
       if (c.work) { c.v = 0; return; }
       this.hearing(c, ca, sa);
       const seg = c.seg, half = c.L / 2;
-      let vt = jam ? Math.min(c.vmax, 27 + (c.seed % 9)) : c.vmax * (seg.lanes === 2 ? 1.08 : 0.92), gap = 999;
+      let vt = jam ? Math.min(c.vmax, 27 + (c.seed % 9)) : c.vmax * (c.lane ? 1.05 : 0.95), gap = 999;
       if (lead) gap = lead.s - lead.L / 2 - c.s - half - 6;
+      if (!c.lane) for (const o of this.list(seg, c.dir, 1)) if (o.yo > 8 && o.s > c.s) gap = Math.min(gap, o.s - o.L / 2 - c.s - half - 6);        // someone from the middle has pulled in ahead
       const line = seg.len - 19 - half - c.s;      // to the stop line
       if (line > -6 && line < 90 && !this.mayEnter(c, line)) gap = Math.min(gap, line);
       if (seg.railAt >= 0) { const at = (c.dir > 0 ? seg.railAt : seg.len - seg.railAt) - 34 - half - c.s; if (at > -4 && at < 90 && this.trainNear(seg.road.c, 3.2)) gap = Math.min(gap, at); }
@@ -224,15 +226,17 @@ const Engine = (() => {
       if (this.alarm && seg === this.city.station.front.seg) { const at = (c.dir > 0 ? this.city.station.front.s : seg.len - this.city.station.front.s) - 118 - half - c.s; if (at > -8) gap = Math.min(gap, at); }
       let want = 0;
       if (c.yielding) {
-        want = c.mood === 'freeze' ? -2 : jam && !c.blast ? 2 : seg.lanes === 2 ? 5.5 : c.W > 13 ? 4.2 : 6;
-        if (c.blast) { if (seg.lanes === 2) want = c.lane ? 6.5 : 10; else if (c.kt !== undefined && c.kt > this.time ? c.kerb : (c.kt = this.time + 0.25, c.kerb = this.kerb(c, ca, sa))) want = 13.5 - (c.W > 13 ? 2 : 0); }
-        vt = c.mood === 'freeze' ? 0 : c.yo < want - 0.6 ? Math.min(vt, c.blast ? 44 : 30) : jam && !c.blast ? Math.min(vt, 24) : 0;
+        if (c.mood === 'freeze') { want = 0; vt = 0; }
+        else if (c.lane) {                           // in the middle: pull in to the right if there's a gap, or else get a move on
+          if (c.yo > 1 || this.room(c)) { want = c.yo > 20 && c.blast ? LANE * 2 - 6.5 : Math.max(LANE + 2, c.want > LANE + 2 ? c.want : 0); vt = c.yo < want - 1 ? Math.min(vt, c.blast ? 90 : 60) : 0; } else vt = c.blast ? 165 : vt;
+        } else if (c.blast) { want = LANE - 6.5; vt = c.yo < want - 0.6 ? Math.min(vt, 46) : 0; }                                                 // up on the kerb
+        else { want = 5; vt = c.yo < want - 0.6 ? Math.min(vt, 30) : 0; }
       }
       vt = Math.min(vt, Math.max(0, gap) * 2.1);
       c.brake = vt < c.v - 4;
       c.v = vt > c.v ? Math.min(vt, c.v + 85 * DT) : Math.max(vt, c.v - 300 * DT);
       c.want = want;
-      const dy = clamp(want - c.yo, -13 * DT, (c.blast ? 58 : c.v > 8 ? 26 : 15) * DT); c.yo += dy;
+      const dy = clamp(want - c.yo, -13 * DT, (c.blast ? 72 : c.v > 8 ? 30 : 15) * DT); c.yo += dy; if (c.yo > (c.lane ? 33 : 9) && dy > 0) this.mount(c);
       c.lean = (c.lean || 0) * 0.86 + clamp(dy / DT / Math.max(34, c.v), -0.3, 0.3) * 0.14;
       c.s += c.v * DT;
       if (c.s >= seg.len) this.enter(c); else this.pose(c);
@@ -240,10 +244,10 @@ const Engine = (() => {
 
     mayEnter(c, line) {
       const n = c.node, d = headingOf(c.seg, c.dir), p = this.truck;
-      // Keep the crossing clear for the engine. Drivers who haven't noticed the siren don't.
+      // Keep the crossing clear for the engine
       const dx = n.x - p.x, dy = n.y - p.y, dist = Math.hypot(dx, dy);
       const v = Math.hypot(p.vx, p.vy), near = Math.max(270, v * 1.9);
-      if (this.live && dist < near && (dist < 95 || (dx * p.vx + dy * p.vy) > 0.8 * dist * v) && (c.react < 3 || c.blast)) { if (line > 4 || c.v < 30) return false; }
+      if (this.live && dist < near && (dist < 95 || (dx * p.vx + dy * p.vy) > 0.8 * dist * v) ) { if (line > 4 || c.v < 30) return false; }
       if (n.sig) { const s = this.signal(n, c.seg.axis); if (s === 'r' || (s === 'a' && line > 24)) return false; }
       const dest = this.list(c.next.seg, c.next.dir, c.next.lane), last = dest[dest.length - 1];
       if (last && last.s - last.L / 2 < c.L + 8) return false;
@@ -274,8 +278,8 @@ const Engine = (() => {
     stepTurn(c) {
       const q = c.path, dest = this.list(c.next.seg, c.next.dir, c.next.lane), last = dest[dest.length - 1];
       if (c.blast) c.blast = Math.max(0, c.blast - DT);
-      const p = this.truck, px = c.node.x - p.x, py = c.node.y - p.y, rush = this.live && px * px + py * py < (p.horn ? 184900 : 78400);
-      let vt = rush ? (p.horn ? 128 : 84) : q.straight ? c.vmax : 52, gap = 999;          // already in the crossing: get out of the way
+      const p = this.truck, px = c.node.x - p.x, py = c.node.y - p.y, rush = this.live && px * px + py * py < 160000;
+      let vt = rush ? 128 : q.straight ? c.vmax : 52, gap = 999;          // already in the crossing: get out of the way
       if (last) gap = (1 - q.u) * q.len + last.s - last.L / 2 - c.L / 2 - 5;
       for (const o of c.node.occ) if (o !== c && o.path && o.path.d === q.d && o.path.lane === q.lane && o.path.u * o.path.len > q.u * q.len) gap = Math.min(gap, o.path.u * o.path.len - q.u * q.len - (o.L + c.L) / 2 - 4);
       gap = Math.min(gap, this.ahead(c, Math.cos(c.a), Math.sin(c.a)) - 5);
@@ -380,24 +384,18 @@ const Engine = (() => {
     // Out of the station and onto the street, one way or the other
     leave(dir) {
       const p = this.truck, f = this.city.station.front, s = (dir > 0 ? f.s : f.seg.len - f.s) + 62;
-      p.out = dir; p.mode = 'path'; p.u = 0; p.path = curve(this.city.station.x, this.city.station.y, this.city.station.a, ...this.spotAt(f.seg, dir, s, 0));
-      p.path.next = { seg: f.seg, dir, s };
+      p.out = dir; p.mode = 'path'; p.u = 0; p.path = curve(this.city.station.x, this.city.station.y, this.city.station.a, ...this.spotAt(f.seg, dir, s, SPOTS[(p.spot = this.landing(f.seg, dir, s)) + 1]));
+      p.path.lat = SPOTS[p.spot + 1]; p.path.next = { seg: f.seg, dir, s };
     }
     spotAt(seg, dir, s, lat) {
       const d = headingOf(seg, dir), [fx, fy] = DIRS[d], along = dir > 0 ? seg.lo + s : seg.hi - s;
       return [(seg.axis === 1 ? along : seg.road.c) - fy * lat, (seg.axis === 1 ? seg.road.c : along) + fx * lat, d * Q];
     }
 
-    // Controls. A nudge moves over by one; a nudge past the edge of the road, or a long swipe, asks for a turn.
-    nudge(d) {
-      const p = this.truck;
-      if (!this.live && this.t === 0) { this.point(d); return 'turn'; }
-      if (p.turn === -d) { p.turn = 0; return 'cancel'; }
-      if (p.turn === d) return '';
-      if (p.spot === d) { p.turn = d; p.spot = 0; return 'turn'; }
-      p.spot += d; return 'move';
-    }
-    turnAt(d) { const p = this.truck; if (!this.live && this.t === 0) { this.point(d); return 'turn'; } if (p.turn === d) return ''; p.turn = d; p.spot = 0; return 'turn'; }
+    // Controls. Moving over and turning are separate things: a nudge only ever changes lane.
+    nudge(d) { const p = this.truck; if (p.spot === d) return 'edge'; p.spot += d; return 'move'; }
+    // Turn at the next crossing. Asking again cancels it.
+    turnAt(d) { const p = this.truck, w = this.way; if (p.turn === d) { p.turn = 0; return 'cancel'; } if (w && !w.ways[d < 0 ? 'l' : 'r']) return 'none'; p.turn = d; return 'turn'; }
     // Before rolling out: left or right out of the doors
     point(d) { const st = this.city.station, k = (Math.round(st.a / Q) + d + 4) & 3; this.leave(k < 2 ? 1 : -1); }
 
@@ -412,44 +410,51 @@ const Engine = (() => {
     future(q) {
       const p = this.truck; let u = q;
       if (p.mode === 'path') { if (p.u + u <= p.path.len) return p.path.at(p.u + u); const n = p.path.next; return this.spotAt(n.seg, n.dir, n.s + p.u + u - p.path.len, p.path.lat || 0); }
-      const k = 1 - Math.exp(-u / Math.max(40, p.v) * 3.4), lat = p.lat + (this.aim - p.lat) * k, w = this.way, turning = w.e !== w.d, end = p.seg.len - (turning ? 18 : 0);
+      const k = 1 - Math.exp(-u / Math.max(40, p.v) * 6), lat = p.lat + (this.aim - p.lat) * k, w = this.way, turning = w.e !== w.d, end = p.seg.len - (turning ? 18 : 0);
       if (p.s + u <= end) return this.spotAt(p.seg, p.dir, p.s + u, lat);
       const o = p.seg.len - 18, c = this.cornerPath(p.seg, p.dir, turning ? o : p.seg.len, lat); const v = p.s + u - end, n = c.next; return v <= c.len ? c.at(v) : this.spotAt(n.seg, n.dir, n.s + v - c.len, c.lat);
     }
+    // Coming out of a turn: the middle lane, unless something is close in it
+    landing(seg, dir, from = 0) {
+      const h = seg.axis === 1, start = dir > 0 ? seg.lo : seg.hi, room = [260, 280, 270], see = c => {
+        const on = h ? c.x : c.y, off = h ? c.y : c.x; if (Math.abs(off - seg.road.c) > 46) return; const l = (on - start) * dir - from; if (l < -30 || l > 300) return;
+        const lat = (off - seg.road.c) * (h ? dir : -dir), toward = !c.free && Math.cos(c.a) * (h ? dir : 0) + Math.sin(c.a) * (h ? 0 : dir) < -0.5; for (let i = 0; i < 3; i++) if (Math.abs(lat - SPOTS[i]) < c.W / 2 + 8) room[i] = Math.min(room[i], l - c.L / 2 - (toward ? c.v : 0));
+      };
+      for (const c of this.cars) see(c); for (const c of this.free) see(c);
+      return room[1] > 130 ? 0 : room.indexOf(Math.max(...room)) - 1;
+    }
     cornerPath(seg, dir, s, lat) {
-      const p = this.truck, w = this.way, next = w.node.segs[w.e], nd = w.e < 2 ? 1 : -1, turning = w.e !== w.d, s1 = turning ? 18 : 0, to = turning ? 0 : SPOTS[next.lanes][p.spot + 1];
-      const key = `${w.node.id},${w.d},${w.e},${p.spot},${Math.round(lat)}`; if (this._ck === key) return this._cp;
-      const c = curve(...this.spotAt(seg, dir, s, lat), ...this.spotAt(next, nd, s1, to)); c.next = { seg: next, dir: nd, s: s1 }; c.turning = turning; c.lat = to; this._ck = key; return this._cp = c;
+      const p = this.truck, w = this.way, next = w.node.segs[w.e], nd = w.e < 2 ? 1 : -1, turning = w.e !== w.d, s1 = turning ? 18 : 0; if (turning && !(this.time < this._lt && this._ln === next)) { this._ln = next; this._lt = this.time + 0.25; this._land = this.landing(next, nd); }
+      const spot = turning ? this._land : p.spot, to = SPOTS[spot + 1], key = `${w.node.id},${w.d},${w.e},${spot},${Math.round(lat)}`; if (this._ck === key) return this._cp;
+      const c = curve(...this.spotAt(seg, dir, s, lat), ...this.spotAt(next, nd, s1, to)); c.next = { seg: next, dir: nd, s: s1 }; c.turning = turning; c.lat = to; c.spot = spot; this._ck = key; return this._cp = c;
     }
 
-    // The driver's own foot: ease off for corners, for whatever is in the way, and for trains.
+    // The road ahead, lane by lane: how far to the first thing in each, and what it is. Something alongside counts as no distance at all.
+    see() {
+      const p = this.truck, on = p.mode === 'street' ? p : p.path.next, h = on.seg.axis === 1, [x, y] = DIRS[headingOf(on.seg, on.dir)], c0 = on.seg.road.c, look = [0, 1, 2].map(() => ({ gap: SIGHT, c: null }));
+      this.fr = { x, y, h, road: on.seg.road, lat: h ? (a, b) => (b - c0) * x : (a, b) => -(a - c0) * y };
+      const end = p.turn && this.way.e !== this.way.d ? this.way.dist : SIGHT, scan = c => {
+        const l = (c.x - p.x) * x + (c.y - p.y) * y; if (l < -70 || l > SIGHT + 40 || l > end) return; const t = this.fr.lat(c.x, c.y); if (Math.abs(t) > 60) return;
+        const k = Math.abs(Math.cos(c.a - p.a)), q = Math.sqrt(Math.max(0, 1 - k * k)), along = Math.abs(c.a - p.a) < 0.01 ? c.L / 2 : c.L / 2 * k + c.W / 2 * q, wide = c.W / 2 * k + c.L / 2 * q; if (l + along < -27) return;
+        for (let i = 0; i < 3; i++) if (Math.abs(t - SPOTS[i]) < wide + 8.5) { const g = Math.max(0, l - along - 25); if (g < look[i].gap) look[i] = { gap: g, c }; }
+      };
+      for (const c of this.cars) scan(c); for (const c of this.free) if (!c.shoved) scan(c); this.look = look; this.block = look[p.spot + 1];
+    }
+
+    // The driver's own foot: ease off for corners, trains, traffic jams and the fire. Nothing else: what's in the lane is the driver's problem.
     pace() {
-      const p = this.truck, w = this.way, top = TRUCK.top * (0.86 + 0.14 * this.grip), easeB = TRUCK.ease * (0.55 + 0.45 * this.grip), slow = (gap, v = 0) => v + Math.sqrt(2 * easeB * Math.max(0, gap));
-      let cap = top; this.block = null; this.why = '';
-      const corner = TRUCK.corner * (0.6 + 0.4 * this.grip);
+      const p = this.truck, w = this.way, top = TRUCK.top * (0.86 + 0.14 * this.grip), easeB = TRUCK.ease * (0.55 + 0.45 * this.grip), corner = TRUCK.corner * (0.6 + 0.4 * this.grip), goal = this.city.fire.front, slow = (gap, v = 0) => Math.sqrt(v * v + 2 * easeB * Math.max(0, gap)); let cap = top; this.why = '';
       if (p.mode === 'path') { if (p.path.turning !== false) cap = corner + (p.path.len - p.u < 26 ? 30 : 0); }
-      const goal = this.city.fire.front;
-      if (p.mode === 'street' && p.seg === goal.seg) { const left = (p.dir > 0 ? goal.s : goal.seg.len - goal.s) - p.s; cap = Math.min(cap, Math.sqrt(2 * easeB * 0.8 * Math.max(0, left)) + 5); }
-      else if (w.e !== w.d) cap = Math.min(cap, Math.sqrt(corner * corner + 2 * easeB * Math.max(0, w.dist - 18)));
+      if (p.mode === 'street' && p.seg === goal.seg) cap = Math.min(cap, slow((p.dir > 0 ? goal.s : goal.seg.len - goal.s) - p.s) * 0.9 + 5);
+      else if (w.e !== w.d) cap = Math.min(cap, slow(w.dist - 18, corner));
+      if (p.mode === 'street' && p.seg.jam) { cap = Math.min(cap, JAM_V); this.why = 'jam'; }
       if (p.mode === 'street' && p.seg.railAt >= 0) { const at = (p.dir > 0 ? p.seg.railAt : p.seg.len - p.seg.railAt) - 62 - p.s; if (at > -14 && this.trainNear(p.seg.road.c, Math.max(2.4, at / Math.max(60, p.v) + 1.6))) { const c = slow(at); if (c < cap) { cap = c; this.why = 'train'; } } }
-      // Look down the path for the first thing in the way
-      const reach = Math.min(230, p.v * 1.25 + 40), cars = [];
-      for (const c of this.cars) if (Math.abs(c.x - p.x) < 330 && Math.abs(c.y - p.y) < 330) cars.push(c); for (const c of this.free) if (Math.abs(c.x - p.x) < 300 && Math.abs(c.y - p.y) < 300) cars.push(c);
-      if (cars.length) scan: for (let q = 8; q <= reach; q += 13) {
-        const f = this.future(q + 21), t = Math.min(1.1, q / Math.max(50, p.v)), fx = Math.cos(f[2]), fy = Math.sin(f[2]);
-        for (const c of cars) {
-          const vx = c.free ? c.vx : Math.cos(c.a) * c.v, vy = c.free ? c.vy : Math.sin(c.a) * c.v, side = c.free || c.path || !c.yielding ? 0 : clamp((c.want || 0) - c.yo, -3, (c.blast ? 58 : 20) * t);
-          const x = c.x + vx * t - Math.sin(c.a) * side, y = c.y + vy * t + Math.cos(c.a) * side; if (Math.abs(x - f[0]) > 44 || Math.abs(y - f[1]) > 44) continue;
-          if (!overlap(f[0], f[1], f[2], 8, 9, x, y, c.a, c.L / 2, c.W / 2)) continue;
-          const vo = vx * fx + vy * fy, s = Math.max(TRUCK.creep || 32, vo > 0 ? slow(q - 6, vo) : slow(q - 6)); if (s < cap) { cap = s; this.block = c; this.why = 'car'; } break scan;
-        }
-      }
       return cap;
     }
 
     stepTruck(input) {
       const p = this.truck; this.here = C.placeAt(this.city, p.x, p.y); p.cool = Math.max(0, p.cool - DT); p.scrape = Math.max(0, p.scrape - DT);
-      this.way = this.ahead2(); this.aim = p.mode === 'street' ? SPOTS[p.seg.lanes][p.spot + 1] : 0;
+      this.way = this.ahead2(); this.aim = SPOTS[p.spot + 1]; this.see();
       const go = this.live && !this.done;
       // The horn runs on the air tank
       p.horn = go && !!input.horn && !this.dry; if (p.horn) { this.air = Math.max(0, this.air - DT / AIR_S); if (this.air === 0) this.dry = true; } else { this.air = Math.min(1, this.air + DT / FILL_S); if (this.dry && (!input.horn || this.air > 0.3)) this.dry = this.air < 0.12; }
@@ -458,10 +463,11 @@ const Engine = (() => {
       p.braking = was - p.v > 1.1;
       const px = p.x, py = p.y, pa = p.a; let ds = p.v * DT;
       if (p.mode === 'street') {
-        const vt = clamp((this.aim - p.lat) * 4.6, -1, 1) === 0 ? 0 : clamp((this.aim - p.lat) * 4.6, -66, 66) * Math.min(1, p.v / 70); p.latV += (vt - p.latV) * Math.min(1, 8 * DT * (0.6 + 0.4 * this.grip)); p.lat += p.latV * DT; p.s += ds;
+        const vt = clamp((this.aim - p.lat) * 8, -125, 125) * Math.min(1, p.v / 50); p.latV += (vt - p.latV) * Math.min(1, 16 * DT * (0.6 + 0.4 * this.grip)); p.lat += p.latV * DT; p.s += ds;
         const w = this.way, turning = w.e !== w.d, end = p.seg.len - (turning ? 18 : 0);
-        if (p.s >= end && p.seg !== this.city.fire.front.seg) { const over = p.s - end; p.path = this.cornerPath(p.seg, p.dir, end, p.lat); if (turning) { p.turn = 0; p.spot = 0; } p.mode = 'path'; p.u = over; p.latV = 0; this._ck = null; }
-        else { const [x, y, a] = this.spotAt(p.seg, p.dir, p.s, p.lat); p.x = x; p.y = y; p.a = wrap(a + Math.atan2(p.latV, Math.max(50, p.v)) * 0.95); }
+        if (p.s >= end && p.seg !== this.city.fire.front.seg) { this._ck = null; p.path = this.cornerPath(p.seg, p.dir, p.s, p.lat);      // from here, so a turn asked for at the last moment still works
+          if (turning) { p.turn = 0; p.spot = p.path.spot; } p.mode = 'path'; p.u = 0; p.latV = 0; this._ck = null; }
+        else { const [x, y, a] = this.spotAt(p.seg, p.dir, p.s, p.lat); p.x = x; p.y = y; p.a = wrap(a + Math.atan2(p.latV, Math.max(110, p.v)) * 0.5); }
       } else p.u += ds;
       if (p.mode === 'path') {
         if (p.u >= p.path.len) { const n = p.path.next; p.mode = 'street'; p.seg = n.seg; p.dir = n.dir; p.s = n.s + p.u - p.path.len; p.lat = p.path.lat || 0; p.latV = 0; p.path = null; const [x, y, a] = this.spotAt(p.seg, p.dir, p.s, p.lat); p.x = x; p.y = y; p.a = wrap(a); }
@@ -477,19 +483,22 @@ const Engine = (() => {
     crash(what, x, y, impact, car) {
       const p = this.truck; if (p.cool > 0 || this.done || !this.live) return;
       p.cool = 2.2; p.v = 0; this.crashes++; const dx = x - p.x, dy = y - p.y, ca = Math.cos(p.a), sa = Math.sin(p.a);
-      this.events.push({ type: 'crash', what, x, y, impact, n: this.crashes, at: [dx * ca + dy * sa, -dx * sa + dy * ca], col: car ? car.col : null });
+      this.events.push({ type: 'crash', what, x, y, impact, n: this.crashes, at: [dx * ca + dy * sa, -dx * sa + dy * ca], col: car ? car.col : null, car });
     }
+    // Straight through the roadworks
+    smash(c) { const l = this.list(c.seg, c.dir, c.lane); l.splice(l.indexOf(c), 1); this.cars.splice(this.cars.indexOf(c), 1); this.events.push({ type: 'smash', x: c.x, y: c.y, a: c.a, vx: this.truck.vx, vy: this.truck.vy }); }
     collide() {
       const p = this.truck, hl = TRUCK.L / 2, hw = TRUCK.W / 2;
       const hitCar = c => {
         const dx = c.x - p.x, dy = c.y - p.y; if (dx * dx + dy * dy > 3600) return;
         const r = overlap(p.x, p.y, p.a, hl, hw, c.x, c.y, c.a, c.L / 2, c.W / 2); if (!r) return;
         const cvx = c.free ? c.vx : c.parked ? 0 : Math.cos(c.a) * c.v, cvy = c.free ? c.vy : c.parked ? 0 : Math.sin(c.a) * c.v, hit = Math.max(0, -((p.vx - cvx) * r.nx + (p.vy - cvy) * r.ny));
-        const hard = hit > HARD && p.cool <= 0, heavy = c.L > 34 ? 0.6 : 1, tc = Math.cos(p.a), ts = Math.sin(p.a), lo = clamp(dx * tc + dy * ts, -hl, hl), la = clamp((-dx * ts + dy * tc) * 1.5, -hw, hw), sx = p.x + lo * tc - la * ts, sy = p.y + lo * ts + la * tc, first = !c.free;
+        const hard = hit > HARD && p.cool <= 0 && !c.free, heavy = c.L > 34 ? 0.6 : 1, tc = Math.cos(p.a), ts = Math.sin(p.a), lo = clamp(dx * tc + dy * ts, -hl, hl), la = clamp((-dx * ts + dy * tc) * 1.5, -hw, hw), sx = p.x + lo * tc - la * ts, sy = p.y + lo * ts + la * tc, first = !c.free;
+        if (c.work) { this.smash(c); if (hard) this.crash('dig', sx, sy, hit, c); else p.v *= 0.6; return; }
         // Push it clear of the engine, to whichever side it's already on
         const side = -(c.x - p.x) * Math.sin(p.a) + (c.y - p.y) * Math.cos(p.a) >= 0 ? 1 : -1, ox = -Math.sin(p.a) * side, oy = Math.cos(p.a) * side, push = hard ? 120 : 34;
         this.knock(c, -r.nx * hit * 0.8 * heavy + ox * push, -r.ny * hit * 0.8 * heavy + oy * push, first ? clamp(hit * 0.02 * side, -3, 3) : 0);
-        c.x -= r.nx * (r.depth + 0.4); c.y -= r.ny * (r.depth + 0.4);
+        c.shoved = true; c.x -= r.nx * (r.depth + 0.4); c.y -= r.ny * (r.depth + 0.4);
         if (hard) this.crash(c.kind, sx, sy, hit, c); else if (hit > 10) { p.v *= 1 - Math.min(0.3, hit * 0.004); if (p.scrape <= 0) { p.scrape = 0.2; this.events.push({ type: 'scrape', x: sx, y: sy, impact: hit }); } }
       };
       for (const c of this.parkedGrid.near(p.x, p.y, 44, this.scratch)) if (!c.free) hitCar(c);
@@ -555,34 +564,25 @@ const Engine = (() => {
   const PAR_V = 150;
 
   // ── A driver for testing, and for ?bot ─────────────────────────
-  // o: react (seconds late), slip (chance of missing a hazard), map (knows the jams), horn
+  // o: react (seconds late), slip (chance of missing something until it's close), map (knows the jams), horn, stay (never leaves the middle)
   function bot(world, o = {}) {
-    const { city } = world, k = { react: 0.1, slip: 0, map: true, horn: true, ...o }, nav = navigator(city, k.map), R = rngOf(k.seed || 7), log = []; let tick = 0, seen = new Map(), horn = false, honk = 0;
+    const { city } = world, k = { react: 0.1, slip: 0, map: true, horn: true, stay: false, ...o }, nav = navigator(city, k.map), R = rngOf(k.seed || 7), log = [], seen = new Map(); let tick = 0, honk = 0, brake = 0;
     return () => {
-      const p = world.truck, w = world.way; log.push([...world.cars, ...world.free].filter(c => Math.abs(c.x - p.x) < 420 && Math.abs(c.y - p.y) < 420).map(c => ({ c, x: c.x, y: c.y, vx: c.free ? c.vx : Math.cos(c.a) * c.v, vy: c.free ? c.vy : Math.sin(c.a) * c.v, risk: c.risk })));
-      if (log.length > 90) log.shift(); honk = Math.max(0, honk - DT);
-      if (tick++ % 6 || !w) return { horn: honk > 0 };
-      const view = log[Math.max(0, log.length - 1 - Math.round(k.react / DT))];
-      if (p.mode !== 'street') return { horn: honk > 0 };
-      // Turns
-      const e = p.seg === city.fire.front.seg ? w.d : nav.best(w.node, w.d), need = e === (w.d + 1) % 4 ? 1 : e === (w.d + 3) % 4 ? -1 : 0;
-      if (w.dist < 230 && need !== p.turn) { if (need) world.turnAt(need); else p.turn = 0; }
-      // Where on the road: how far each spot is clear, as far as this driver has noticed
-      const [fx, fy] = DIRS[w.d], reach = p.v * 1.7 + 70, L = SPOTS[p.seg.lanes], gap = [reach, reach, reach]; let trouble = false;
-      for (const q of view) {
-        if (!seen.has(q.c)) seen.set(q.c, R.f() < k.slip); if (seen.get(q.c)) continue;
-        const x = q.x + q.vx * k.react - p.x, y = q.y + q.vy * k.react - p.y, lon = x * fx + y * fy; if (lon < -20 || lon > reach) continue;
-        const side = -x * fy + y * fx + p.lat, v = q.vx * fx + q.vy * fy, meet = v < 0 ? lon * p.v / (p.v - v + 1) : lon, cos = Math.abs(Math.cos(q.c.a - p.a)), hw = q.c.W / 2 * cos + q.c.L / 2 * Math.sqrt(1 - cos * cos), more = q.c.free || !q.c.yielding ? 0 : (q.c.want || 0) - q.c.yo, s = side + (v < 0 ? -more : more);
-        for (let i = 0; i < 3; i++) if (Math.abs(s - L[i]) < hw + 10) gap[i] = Math.min(gap[i], Math.max(0, meet - 20));
-        if (q.risk && lon < 330) trouble = true;
-      }
-      if (k.horn && trouble && world.air > 0.35 && !honk) honk = 0.55;
-      if (!p.turn) { const val = i => gap[i] - (i === 1 ? 0 : i === 0 ? 46 : 26) - (i === p.spot + 1 ? 0 : 16); let b = p.spot + 1; for (let i = 0; i < 3; i++) if (val(i) > val(b) + 4) b = i; if (b - 1 !== p.spot) p.spot += Math.sign(b - 1 - p.spot); }
-      return { horn: honk > 0 };
+      const p = world.truck, w = world.way; if (world.look) log.push(world.look); if (log.length > 90) log.shift(); honk = Math.max(0, honk - DT); brake = Math.max(0, brake - DT); const out = () => ({ horn: honk > 0, brake: brake > 0 });
+      if (tick++ % 4 || !w || !log.length) return out();
+      if (p.mode === 'street') { const e = p.seg === city.fire.front.seg ? w.d : nav.best(w.node, w.d), need = [0, 1, 0, -1][(e - w.d + 4) % 4]; if (w.dist < 230 && need !== p.turn) { if (need) world.turnAt(need); else p.turn = 0; } }
+      const view = log[Math.max(0, log.length - 1 - Math.round(k.react / DT))], gap = view.map(q => { if (!q.c) return q.gap; if (!seen.has(q.c)) seen.set(q.c, R.f() < k.slip); return seen.get(q.c) && q.gap > 110 ? SIGHT : Math.max(0, q.gap - p.v * k.react); }), here = p.spot + 1, reach = p.v * 1.5 + 30, mine = view[here];
+      if (gap[here] < reach && mine.c) {
+        const val = i => Math.min(gap[i], reach * 1.3) - (i === 1 ? 0 : 20), side = [here - 1, here + 1].filter(i => i >= 0 && i < 3 && gap[i] > 60), b = k.stay ? undefined : side.sort((a, c) => val(c) - val(a))[0];
+        if (b !== undefined && val(b) > val(here) + 25) p.spot = b - 1;
+        else if (k.horn && !mine.c.work && world.air > 0.12 && gap[here] < p.v * 1.25) honk = Math.max(honk, 0.3);
+        else if (gap[here] < p.v * 0.75 && !k.stay) brake = 0.15;
+      } else if (here !== 1 && gap[1] > reach && !k.stay) p.spot = 0;
+      return out();
     };
   }
 
-  return { World, bot, navigator, parFor, overlap, wrap, headingOf, laneOff, DT, TRUCK, MPH, KINDS, SPOTS, MOOD, HARD };
+  return { World, bot, navigator, parFor, overlap, wrap, headingOf, laneOff, DT, TRUCK, MPH, KINDS, SPOTS, MOOD, HARD, SIGHT };
 })();
 
 if (typeof module !== 'undefined') module.exports = Engine;

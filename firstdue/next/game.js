@@ -15,7 +15,7 @@
   const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const del = k => { try { localStorage.removeItem(k); } catch {} };
   const history = () => { const h = get(STORE, []); return Array.isArray(h) ? h : []; };
-  const settings = Object.assign({ sound: true }, get(SETTINGS, {}));
+  const settings = Object.assign({ sound: true, taught: {} }, get(SETTINGS, {}));
   const clampN = City.clamp;
   const mmss = s => { const t = Math.round(s * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}`; };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -44,28 +44,31 @@
   function begin(kind, d) {
     Sound.wake(); Sound.on = settings.sound; $$('.overlay').forEach(o => o.classList.remove('open')); Paper.close();
     loadTown(d);
-    run = { day: d, kind, phase: 'count', count: 3, countT: 0, path: [], crashAt: [], paper: 0, forms: [], wait: 0, form: null, scene: 0, fire: null, bot: null, hosebot: null, taught: {} };
+    run = { day: d, kind, phase: 'count', count: 3, countT: 0, path: [], crashAt: [], paper: 0, forms: [], wait: 0, form: null, scene: 0, fire: null, bot: null, hosebot: null, lesson: null, tries: {}, pace: 1 };
+    const f = city.station.front; run.best = [1, -1].map(q => [world.nav.from(f.seg, q, q > 0 ? f.s : f.seg.len - f.s), q]).sort((a, b) => a[0] - b[0])[0][1]; world.leave(run.best); lesson(null);
     if (TEST && PARAMS.has('bot')) run.bot = Engine.bot(world, { react: 0.3, slip: +PARAMS.get('slip') || 0.1, map: false });
     keys.clear(); drop(); setHorn(false); paused = false; aim.x = 0; aim.z = 12; aim.px = null;
-    setState('drive'); hud(true); Sound.start(); Sound.sfx.tones(); shout(`<b>3</b>${TOUCH ? 'Swipe to pick a side' : 'Left or right?'}`, 900);
+    setState('drive'); hud(true); Sound.start(); Sound.sfx.tones(); shout('<b>3</b>Which way?', 900);
   }
 
   // ── Input ──────────────────────────────────────────────────────
-  // The engine drives itself down the street. A short swipe moves it over, a long one turns it at the next crossing,
-  // pulling down brakes. Keys are the same: tap to move over, hold to turn, down to brake.
+  // The engine drives itself. A swipe (or an arrow key) always means one lane over, and nothing else. Turning is the two
+  // buttons at the bottom (or A and D). Pulling down brakes.
   const keys = new Set(), swipe = { id: null, x: 0, y: 0, far: 0, dir: 0, stage: 0, brake: false }, aim = { x: 0, z: 12, px: null, py: 0 }; let horn = false;
-  const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'horn' };
+  const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', ArrowRight: 'r', KeyA: 'tl', KeyD: 'tr', Space: 'horn' };
   const steerable = () => state === 'drive' && !paused && run && (run.phase === 'drive' || run.phase === 'count') && !Paper.up;
-  function act(what, d) {
-    if (!steerable()) return; let r;
-    if (run.phase === 'count' && world.t === 0) { world.leave(d); Object.assign(prev, { x: world.truck.x, y: world.truck.y, a: world.truck.a }); run.side = d; Sound.sfx.turn(); return; }      // out of the doors: as seen from the street
-    r = what === 'turn' ? world.turnAt(d) : world.nudge(d);
-    if (r === 'turn') { Sound.sfx.turn(); run.taught.turn = true; } else if (r) { Sound.sfx.lane(); run.taught.move = true; }
+  const leaving = () => run && run.phase === 'count' && !run.back;
+  // Out of the doors, left and right are as you see them from the street
+  function pickSide(d) { if (world.truck.out === d) return; world.leave(d); Object.assign(prev, { x: world.truck.x, y: world.truck.y, a: world.truck.a }); Sound.sfx.turn(); }
+  function move(d) { if (!steerable()) return; if (leaving()) return pickSide(d); if (world.nudge(d) === 'move') Sound.sfx.lane(); }
+  function turn(d) {
+    if (!steerable()) return; if (leaving()) return pickSide(d); const r = world.turnAt(d);
+    if (r === 'none') { shout(`No ${d < 0 ? 'left' : 'right'} turn here`, 800); Sound.sfx.dry(); } else r === 'turn' ? Sound.sfx.turn() : Sound.sfx.lane();
   }
   const straight = () => { if (steerable() && world.truck.turn) { world.truck.turn = 0; Sound.sfx.lane(); } };
   const input = () => ({ horn: horn || keys.has('horn'), brake: keys.has('d') || swipe.brake });
 
-  const stage = $('stage'), NEAR = 26, LONG = 96;
+  const stage = $('stage'), NEAR = 26;
   stage.addEventListener('pointerdown', e => {
     if (state !== 'drive' || e.button > 0) return; e.preventDefault(); Sound.wake();
     if (hosing()) { swipe.id = e.pointerId; point(e); return; }
@@ -75,13 +78,12 @@
     if (state !== 'drive') return; if (hosing()) { if (e.pointerId === swipe.id || e.pointerType === 'mouse') point(e); return; }
     if (e.pointerId !== swipe.id) return; const s = swipe, dx = e.clientX - s.x, dy = e.clientY - s.y;
     if (s.stage === 0) {
-      if (Math.abs(dy) > 38 && Math.abs(dy) > Math.abs(dx) * 1.3) { if (dy > 0) s.brake = true; else { straight(); s.x = e.clientX; s.y = e.clientY; } return; }
-      s.brake = false; if (Math.abs(dx) >= NEAR && Math.abs(dx) > Math.abs(dy) * 0.8) { s.dir = Math.sign(dx); s.stage = 1; s.far = e.clientX; act('move', s.dir); }
+      if (Math.abs(dy) > 38 && Math.abs(dy) > Math.abs(dx) * 1.3) { s.brake = dy > 0; return; }
+      s.brake = false; if (Math.abs(dx) >= NEAR && Math.abs(dx) > Math.abs(dy) * 0.8) { s.dir = Math.sign(dx); s.stage = 1; s.far = e.clientX; move(s.dir); }
       return;
     }
     if ((e.clientX - s.far) * s.dir > 0) s.far = e.clientX;
-    if (s.stage === 1 && dx * s.dir >= LONG) { s.stage = 2; if (world.truck.turn !== s.dir) act('turn', s.dir); }
-    else if ((s.far - e.clientX) * s.dir > NEAR + 8) { s.dir = -s.dir; s.stage = 1; s.x = s.far; s.y = e.clientY; s.far = e.clientX; act('move', s.dir); }                     // back the other way without lifting
+    if ((s.far - e.clientX) * s.dir > NEAR + 8) { s.dir = -s.dir; s.far = e.clientX; move(s.dir); }                     // back the other way without lifting
   });
   function drop(e) { if (e && e.pointerId !== swipe.id) return; swipe.id = null; swipe.brake = false; }
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(t, drop);
@@ -96,7 +98,7 @@
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) hb.addEventListener(t, () => setHorn(false));
   hb.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); hb.addEventListener('contextmenu', e => e.preventDefault());
 
-  const held = {};
+  for (const [id, d] of [['t-left', -1], ['t-right', 1]]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); Sound.wake(); turn(d); }); b.addEventListener('click', e => { if (!e.pointerType && !e.detail) turn(d); }); b.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); b.addEventListener('contextmenu', e => e.preventDefault()); }
   addEventListener('keydown', e => {
     const open = document.querySelector('.overlay.open');
     if (open) { if (e.key === 'Escape') { open.id === 'm-pause' ? unpause() : open.classList.remove('open'); } return; }
@@ -106,7 +108,7 @@
       if (Paper.up) { if (Paper.key(e)) e.preventDefault(); return; }
       if (e.code === 'KeyP') { pause(); return; }
       const k = KEY[e.code]; if (!k) return; e.preventDefault(); if (e.repeat || keys.has(k)) return; keys.add(k); if (hosing()) return;
-      if (k === 'u') straight(); if (k === 'l' || k === 'r') { const d = k === 'l' ? -1 : 1; act('move', d); clearTimeout(held[k]); held[k] = setTimeout(() => { if (keys.has(k) && !(run && run.phase === 'count')) act('turn', d); }, 230); }
+      if (k === 'u') straight(); if (k === 'l' || k === 'r') move(k === 'l' ? -1 : 1); if (k === 'tl' || k === 'tr') turn(k === 'tl' ? -1 : 1);
     } else if (state === 'start' && e.key === 'Enter' && !e.target.closest('button, a')) { e.preventDefault(); $('btn-go').click(); }
   });
   addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys.delete(k); });
@@ -122,7 +124,7 @@
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     if (!world || paused || document.hidden) return;
-    acc = Math.min(acc + dt, 0.12);
+    acc = Math.min(acc + dt * (run ? run.pace : 1), 0.12); if (run) teach(dt);
     while (acc >= DT) { acc -= DT; step(); }
     draw(dt, acc / DT);
     // If the phone can't keep up, drop the supersampling
@@ -135,21 +137,21 @@
     if (!run) { world.step({}, false); world.events.length = 0; return; }
     if (run.phase === 'count') {
       run.countT += DT; const every = run.back ? 0.6 : 0.8;
-      if (run.countT >= every) { run.countT = 0; run.count--; if (run.count > 0) { shout(`<b>${run.count}</b>${run.back ? '' : TOUCH ? 'Swipe to pick a side' : 'Left or right?'}`, 700); Sound.sfx.tick(); } else { run.phase = 'drive'; shout('<b>Go</b>', 600); Sound.sfx.go(); } }
+      if (run.countT >= every) { run.countT = 0; run.count--; if (run.count > 0) { shout(`<b>${run.count}</b>${run.back ? '' : 'Which way?'}`, 700); Sound.sfx.tick(); } else { run.phase = 'drive'; shout('<b>Go</b>', 600); Sound.sfx.go(); } }
       if (!run.back) world.step({}, false); world.events.length = 0; return;
     }
     if (run.phase === 'drive') {
       const busy = run.wait > 0 || Paper.up; if (!busy && world.t >= run.path.length * 0.2) run.path.push([Math.round(t.x), Math.round(t.y)]);
       if (busy) { t.cool = 1.6; run.paper += DT; if (run.wait > 0 && (run.wait -= DT) <= 0) Paper.open({ ...run.form, seed: city.seed, n: world.crashes }, filed); if (run.bot && Paper.up) Paper.auto(); Paper.step(DT); }
       world.step(busy ? { brake: true } : run.bot ? run.bot() : input(), true);
-      for (const e of world.events) happen(e); world.events.length = 0; coach(); return;
+      for (const e of world.events) happen(e); world.events.length = 0; return;
     }
     world.step({}, false); world.events.length = 0;
     run.scene += DT; const f = run.fire;
     if (run.phase === 'swing') { if (run.scene > 1.25) { run.phase = 'hose'; shout(TOUCH ? '<b>Water on</b>Drag to aim at the bottom of the flames' : '<b>Water on</b>Aim at the bottom of the flames', 2200); } return; }
     if (run.phase === 'hose') {
       if (run.hosebot) { const a = run.hosebot(DT); aim.x = a.x; aim.z = a.z; }
-      else { if (aim.px !== null) { const q = Render.pick(aim.px, aim.py, f.wall); if (q) { aim.x = q.x; aim.z = q.z; } } const kx = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), kz = (keys.has('u') ? 1 : 0) - (keys.has('d') ? 1 : 0); if (kx || kz) { aim.px = null; aim.x += kx * DT * f.wall.wide * 0.6; aim.z += kz * DT * 30; } }
+      else { if (aim.px !== null) { const q = Render.pick(aim.px, aim.py, f.wall); if (q) { aim.x = q.x; aim.z = q.z; } } const kx = (keys.has('r') || keys.has('tr') ? 1 : 0) - (keys.has('l') || keys.has('tl') ? 1 : 0), kz = (keys.has('u') ? 1 : 0) - (keys.has('d') ? 1 : 0); if (kx || kz) { aim.px = null; aim.x += kx * DT * f.wall.wide * 0.6; aim.z += kz * DT * 30; } }
       aim.x = clampN(aim.x, -f.wall.wide / 2 - 10, f.wall.wide / 2 + 10); aim.z = clampN(aim.z, 1, f.top + 16);
       const n = f.burning; f.step(DT, aim, true); if (f.burning < n) Sound.sfx.douse();
       if (!run.missed && f.t > 5 && f.burning >= f.start && !f.hiss) { run.missed = true; shout('Lower. Hit where the flames start', 1800); }
@@ -160,17 +162,32 @@
 
   function happen(e) {
     Render.event(e); const S = Sound.sfx;
-    if (e.type === 'crash') { S.crash(); drop(); const t = world.truck; run.crashAt.push([Math.round(t.x), Math.round(t.y)]); run.form = e; run.wait = 0.55; shout('<b>Crash</b>', 700, true); }
+    if (e.type === 'crash') { S.crash(); drop(); lesson(null); const t = world.truck; run.crashAt.push([Math.round(t.x), Math.round(t.y)]); run.form = e; run.wait = 0.55; shout('<b>Crash</b>', 700, true); }
     else if (e.type === 'scrape') S.scrape(); else if (e.type === 'gate') S.gate();
     else if (e.type === 'prop') { S.prop(e.prop.kind); if (e.by && e.prop.kind === 'hydrant' && run.wait > 0) run.form = { ...run.form, what: 'hydrant' }; }      // the water department wants its own form
-    else if (e.type === 'arrive') { drop(); setHorn(false); const t = world.truck; run.path.push([Math.round(t.x), Math.round(t.y)]); run.phase = 'swing'; run.scene = 0; run.fire = new Hose.Fire(city, world.t / par); if (run.bot) run.hosebot = Hose.bot(run.fire, { off: 3, react: 0.3 }); S.arrive(); shout('<b>On scene</b>', 1100); aim.x = 0; aim.z = 12; aim.px = null; }
+    else if (e.type === 'arrive') { drop(); lesson(null); setHorn(false); const t = world.truck; run.path.push([Math.round(t.x), Math.round(t.y)]); run.phase = 'swing'; run.scene = 0; run.fire = new Hose.Fire(city, world.t / par); if (run.bot) run.hosebot = Hose.bot(run.fire, { off: 3, react: 0.3 }); S.arrive(); shout('<b>On scene</b>', 1100); aim.x = 0; aim.z = 12; aim.px = null; }
   }
   function filed(secs) { run.forms.push({ what: run.form.what, secs }); run.form = null; world.truck.cool = 1.6; shout('<b>Filed</b>', 600); }
-  // First-timers get told once, at the moment it helps
-  function coach() {
-    if (run.wait > 0 || Paper.up || run.bot || world.t < 1.2) return; const w = world.way, p = world.truck, T = run.taught, need = turnFor(w);
-    if (!T.turn && !T.toldTurn && need && p.turn !== need && w.dist < 270 && p.mode === 'street') { T.toldTurn = true; shout(TOUCH ? `Swipe far ${need > 0 ? 'right' : 'left'} to turn` : `Hold ${need > 0 ? 'right' : 'left'} to turn`, 1700); }
-    else if (!T.move && !T.toldMove && world.why === 'car' && p.mode === 'street') { T.toldMove = true; shout(TOUCH ? 'Swipe to go round' : 'Tap left or right to go round', 1500); }
+  // Each control is taught once, the first time it's needed: the town slows right down until you've done it.
+  const LESSON = {
+    move: d => ['Road works. Change lane.', TOUCH ? `Swipe ${d < 0 ? 'left' : 'right'}` : `Press ${d < 0 ? '←' : '→'}`, d < 0 ? '👈' : '👉'],
+    horn: () => ['Car in your lane', TOUCH ? 'Hold the horn' : 'Hold Space', '👇'],
+    turn: d => ['Your street is coming up', TOUCH ? `Tap Turn ${d < 0 ? 'left' : 'right'}` : `Press ${d < 0 ? 'A' : 'D'}`, d < 0 ? '↰' : '↱'],
+  };
+  function lesson(kind, d = 0) {
+    const el = $('lesson'); document.body.dataset.teach = kind ? kind + (kind === 'turn' ? d : '') : ''; el.hidden = !kind; if (run) { run.lesson = kind ? { kind, d, t: 0, spot: world.truck.spot, honk: 0 } : null; run.pace = 1; } if (!kind) return;
+    const [a, b, i] = LESSON[kind](d); el.innerHTML = `<i class="${kind}" style="--d:${d}">${i}</i><small>${a}</small><b>${b}</b>`; run.tries[kind] = (run.tries[kind] || 0) + 1; run.pace = 0.14; $('shout').classList.remove('on');
+  }
+  function teach(dt) {
+    if (run.bot && !PARAMS.has('teach') || run.phase !== 'drive' || run.wait > 0 || Paper.up) return; const p = world.truck, w = world.way, L = run.lesson, K = settings.taught;
+    if (L) {
+      L.t += dt; if (p.horn) L.honk += dt; const done = L.kind === 'move' ? p.spot !== L.spot : L.kind === 'horn' ? L.honk > 0.25 : p.turn === L.d, moot = L.kind === 'horn' && p.spot !== L.spot || L.kind === 'turn' && p.mode !== 'street';
+      if (done) { K[L.kind] = true; set(SETTINGS, settings); lesson(null); } else if (moot || L.t > 7) lesson(null); return;
+    }
+    if (p.mode !== 'street' || world.t < 1 || !world.look) return; const can = k => !K[k] && (run.tries[k] || 0) < 2, need = turnFor(w), b = world.block, look = world.look;
+    if (can('turn') && need && p.turn !== need && w.dist < 250 && w.dist > 90) return lesson('turn', need);
+    if (b.c && b.c.work && can('move') && b.gap < 210 && b.gap > 60) { const side = [-1, 1].filter(q => Math.abs(p.spot + q) < 2).sort((x, y) => look[y + p.spot + 1].gap - look[x + p.spot + 1].gap)[0]; if (look[side + p.spot + 1].gap > 60) return lesson('move', side); }
+    if (b.c && !b.c.work && can('horn') && b.gap < 190 && b.gap > 60 && world.air > 0.5) return lesson('horn');
   }
   const turnFor = w => w.tip < 0 ? 0 : [0, 1, 0, -1][(w.tip - w.d + 4) % 4];
 
@@ -184,7 +201,7 @@
 
   // ── The camera ─────────────────────────────────────────────────
   // Behind and above the engine, looking where it's about to go. At the station it stands in the street; at the fire it stands with the hose.
-  const cam = { eye: [0, 0, 100], at: [0, 0, 0], fov: 1, yaw: 0, set: false };
+  const cam = { eye: [0, 0, 100], at: [0, 0, 0], fov: 1, yaw: 0, lat: 0, set: false };
   function goal(tx, ty, ta) {
     const tall = innerHeight > innerWidth * 1.05, fov = tall ? 1.06 : 0.80, p = world.truck;
     if (run && run.fire) {
@@ -192,8 +209,8 @@
       return { eye: [w.x + w.ox * d, w.y + w.oy * d, 25], at: [w.x, w.y, low], fov, k: 3.6 };
     }
     const st = city.station; if (!run || run.phase === 'count' && !run.back) { const s = run ? 0 : Math.sin(world.time * 0.13) * 46; return { eye: [st.x + s, st.y + (tall ? 205 : 178), run ? 74 : 92], at: [st.x + s * 0.2, st.y, run ? 18 : tall ? -22 : 8], fov, k: 3 }; }
-    const v = Math.min(1, p.v / TRUCK.top), q = world.way && world.live ? world.future(26 + 46 * v) : null, look = q ? q[2] : ta; cam.yaw += wrap(look - cam.yaw) * (1 - Math.exp(-(3.1 + 1.6 * v) * cam.dt));
-    const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), D = (tall ? 106 : 104) + 30 * v, H = (tall ? 104 : 74) + 10 * v, A = tall ? 120 + 30 * v : 104 + 30 * v; return { eye: [tx - c * D, ty - s * D, H], at: [tx + c * A, ty + s * A, 0], fov: fov + 0.07 * v, k: 11 };
+    cam.lat += ((p.mode === 'street' ? p.lat : p.path && p.path.lat || 0) - cam.lat) * (1 - Math.exp(-7 * cam.dt)); const v = Math.min(1, p.v / TRUCK.top), q = world.way && world.live ? world.future(26 + 46 * v) : null, look = q ? q[2] : ta; cam.yaw += wrap(look - cam.yaw) * (1 - Math.exp(-(3.1 + 1.6 * v) * cam.dt));
+    const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), O = cam.lat * 0.5; tx += s * O; ty -= c * O; const D = (tall ? 106 : 104) + 30 * v, H = (tall ? 104 : 74) + 10 * v, A = tall ? 120 + 30 * v : 104 + 30 * v; return { eye: [tx - c * D, ty - s * D, H], at: [tx + c * A, ty + s * A, 0], fov: fov + 0.07 * v, k: 11 };
   }
   function moveCamera(dt, tx, ty, ta) {
     cam.dt = dt; if (!cam.set) cam.yaw = -Math.PI / 2; const g = goal(tx, ty, ta), q = cam.set ? 1 - Math.exp(-Math.min(g.k, run && run.phase === 'drive' ? 2.2 + world.t * 3 : 99) * dt) : 1; cam.set = true;
@@ -205,13 +222,15 @@
     if (run && run.fire) { const u = run.phase === 'swing' ? clampN(run.scene / 1.2, 0, 1) : 1, m = (run.fire.halfW + 46) * u * u * (3 - 2 * u); tx += Math.cos(ta) * m; ty += Math.sin(ta) * m; }      // pull past, and leave the front of the building clear
     moveCamera(dt, tx, ty, ta);
     const driving = state === 'drive' && run && run.phase === 'drive', rolling = driving && !(run.wait > 0 || Paper.up), grown = clampN(0.4 + 0.6 * clock() / (par * 2), 0.4, 1), fire = run && run.fire;
-    // Arrows on the road: where the engine is heading, and the satnav's turn
-    let path = null, tip = null; const w = world.way;
-    if (w && (rolling || run && run.phase === 'count')) {
-      if (rolling) { path = []; const off = 30 - (t.v * world.t * 0 % 34), turning = w.e !== w.d; for (let q = off; q < 210; q += 34) { const [x, y, a] = world.future(q + 30); path.push([x, y, a, Math.round(235 * (1 - q / 290)), turning && Math.abs(wrap(a - w.d * Math.PI / 2)) > 0.12 || turning && q > w.dist - 90]); } }
-      const need = turnFor(w); if (need && w.tip !== w.e && w.dist < 420 && rolling) { const [dx, dy] = DIRS[w.tip], pulse = Math.floor(world.t * 5) % 4; tip = []; for (let i = 0; i < 4; i++) tip.push([w.node.x + dx * (2 + i * 17), w.node.y + dy * (2 + i * 17), w.tip * Math.PI / 2, i === pulse ? 250 : 130]); }
+    // The strip down the engine's lane, and blue arrows where the satnav wants a turn
+    let path = null, tip = null, lane = null; const w = world.way;
+    if (w && rolling) {
+      const turning = w.e !== w.d, b = world.block, cv = b && b.c && !b.c.free && !b.c.path ? (Math.cos(b.c.a) * Math.cos(t.a) + Math.sin(b.c.a) * Math.sin(t.a)) * b.c.v : 0, hit = !!(b && b.c && b.gap < Math.max(90, (t.v - cv) * 1.5) && t.v - cv > 25); path = [];
+      for (let q = 0; q < 14; q++) { const [x, y, a] = world.future(34 + q * 17), bend = turning && 34 + q * 17 > w.dist - 74; path.push([x, y, a, Math.round((bend ? 215 : hit ? 190 : 88) * (1 - q / 17)), bend ? 'turn' : hit ? 'hit' : '']); }
+      if (t.horn) { lane = []; for (let q = 0; q < 20; q++) lane.push(world.future(30 + q * 16)); }
+      const need = turnFor(w); if (need && w.tip !== w.e && w.dist < 420) { const [dx, dy] = DIRS[w.tip], pulse = Math.floor(performance.now() / 200) % 4; tip = []; for (let i = 0; i < 4; i++) tip.push([w.node.x + dx * (2 + i * 20), w.node.y + dy * (2 + i * 20), w.tip * Math.PI / 2, i === pulse ? 255 : 150]); }
     }
-    Render.frame(world, { dt, cam, tx, ty, ta, running: driving, siren: !!run && !(run.phase === 'count' && !run.back) && !fire, flame: fire && run.phase === 'out' ? 0 : grown, hose: fire || null, out: fire && fire.done ? 1 : 0, path, tip, dim: state === 'start' ? 0.2 : 0 });
+    Render.frame(world, { dt, cam, tx, ty, ta, running: driving, siren: !!run && !(run.phase === 'count' && !run.back) && !fire, flame: fire && run.phase === 'out' ? 0 : grown, hose: fire || null, out: fire && fire.done ? 1 : 0, path, tip, lane, dim: state === 'start' ? 0.2 : 0 });
     if (state === 'drive') hud(); document.body.classList.toggle('desk', Paper.up);
     let bell = 0, near = null;
     if (city.rail && run) { for (const g of world.gates) if (g.down > 0) { const s = g.seg, gx = s.axis === 1 ? s.lo + s.railAt : s.road.c, gy = s.axis === 1 ? s.road.c : s.lo + s.railAt; bell = Math.max(bell, 1 - Math.hypot(gx - tx, gy - ty) / 460); } for (const tr of world.trains) { const u = city.rail.axis === 0 ? ty : tx, o = city.rail.axis === 0 ? tx : ty; if (Math.abs(o - city.rail.c) < 420 && u > tr.lo - 380 && u < tr.hi + 380) near = tr; } }
@@ -226,11 +245,17 @@
     for (let i = 0; i < 30; i++) { const e = world.nav.best(node, d); if (e < 0) return null; const s = node.segs[e], rel = (e - d + 4) % 4; if (rel) return { rel, name: s.road.name, dist, blocks: i }; if (s === goal) return { fire: true, dist: dist + 150 }; dist += s.len + 74; d = e; node = city.nodes[city.nodes[s.a] === node ? s.b : s.a]; }
     return null;
   }
+  // The turn buttons: grey when there's no street that way, pulsing blue when the satnav wants it, solid blue once it's asked for
+  function turnButtons(on) {
+    const p = world.truck, w = world.way, out = leaving(), need = out ? 0 : on && w && w.dist < 420 ? turnFor(w) : 0; $('turns').hidden = !!run.fire;
+    for (const [id, d] of [['t-left', -1], ['t-right', 1]]) { const c = $(id).classList, set = out ? p.out === d : p.turn === d; c.toggle('set', set); c.toggle('tip', !set && (out ? run.best === d : need === d)); c.toggle('off', !out && !!w && !w.ways[d < 0 ? 'l' : 'r']); const t = set && !out ? 'Turning' : out ? d < 0 ? 'Go left' : 'Go right' : d < 0 ? 'Turn left' : 'Turn right', l = $(id).lastElementChild; if (l.textContent !== t) l.textContent = t; }
+  }
   let signKey = '';
   function hud(reset) {
     const c = clock(); $('clock').textContent = mmss(c - (c % 0.1)); $('clock').classList.toggle('run', run.phase === 'drive' || run.phase === 'hose');
     hb.style.setProperty('--air', Math.round(world.air * 100) + '%'); hb.classList.toggle('dry', world.dry); hb.hidden = !!run.fire; $('mini').hidden = !!run.fire; $('btn-pause').hidden = run.phase === 'swing' || run.phase === 'out';
-    let risk = false; const p = world.truck, ca = Math.cos(p.a), sa = Math.sin(p.a); if (run.phase === 'drive' && !Paper.up && world.air > 0.2 && !p.horn) for (const q of world.cars) if (q.risk && !q.work) { const dx = q.x - p.x, dy = q.y - p.y, l = dx * ca + dy * sa; if (l > 0 && l < 330 && Math.abs(-dx * sa + dy * ca) < 60) { risk = true; break; } } hb.classList.toggle('want', risk);
+    const p = world.truck, b = world.block, on = run.phase === 'drive' && !Paper.up; hb.classList.toggle('want', on && !p.horn && world.air > 0.15 && !!(b && b.c && !b.c.work && !b.c.free && b.gap < 260));
+    turnButtons(on);
     $('forms').hidden = !world.crashes; $('forms').lastElementChild.textContent = world.crashes;
     if (!run.fire) drawMini();
     let key, html; const f = run.fire;
@@ -238,7 +263,6 @@
     else {
       const g = guide(), w = world.way, q = p.turn && w && w.e !== w.d ? p.turn : 0, ft = (x, n) => x > 900 ? n > 1 ? `in ${n + 1} blocks` : 'straight on' : `${Math.max(50, Math.round(x * 0.82 / 50) * 50)} ft`;
       if (q) { key = 't' + q + w.node.id; html = `<i>${q > 0 ? '↱' : '↰'}</i><span><b>Turning ${q > 0 ? 'right' : 'left'}</b><small>${esc(w.node.segs[w.e].road.name)}</small></span>`; }
-      else if (p.turn && w) { key = 'n' + p.turn; html = `<i>${p.turn > 0 ? '↱' : '↰'}</i><span><b>Next ${p.turn > 0 ? 'right' : 'left'}</b><small>none here</small></span>`; }
       else if (!g) { key = '-'; html = '<i>↑</i><span><b>Go</b><small></small></span>'; }
       else if (g.fire) { key = 'g' + ft(g.dist); html = `<i>↑</i><span><b>Fire ahead</b><small>${ft(g.dist)}</small></span>`; }
       else { key = g.rel + g.name + ft(g.dist, g.blocks); html = `<i>${ARROW[g.rel]}</i><span><b>${esc(g.name)}</b><small>${ft(g.dist, g.blocks)}</small></span>`; }
@@ -310,12 +334,12 @@
   function showStart() {
     run = null; shown = null; Sound.stop(); Paper.close(); day = today(); loadTown(day); setState('start'); const i = city.incident, b = best(day);
     $('d-town').textContent = `${city.town}, ${clockText(city.cond)}`; $('d-wx').textContent = SKY[city.cond.sky][city.cond.time]; $('d-name').textContent = i.name; $('d-cause').textContent = i.cause; $('d-addr').textContent = i.address; $('d-cross').textContent = `between ${i.cross[0]} and ${i.cross[1]}`;
-    $('rules').innerHTML = (TOUCH ? ['<b>Swipe</b> to change lane, <b>swipe far</b> to turn.', '<b>The horn</b> clears cars until it runs dry.', '<b>Crash</b> and you fill in a form.', '<b>At the fire,</b> aim the hose low.']
-      : ['<b>Tap ← →</b> to change lane, <b>hold</b> to turn.', '<b>Space</b> is the horn. It clears cars until it runs dry.', '<b>Crash</b> and you fill in a form.', '<b>At the fire,</b> aim the hose low.']).map(x => `<li>${x}</li>`).join('');
+    $('rules').innerHTML = (TOUCH ? ['<i>👉</i><span><b>Swipe</b> to change lanes. That’s all a swipe does.</span>', '<i class="blue">↱</i><span><b>Tap Turn</b> before a corner. Blue shows the way.</span>', '<i>📣</i><span><b>Hold the horn</b> to clear the cars in your lane.</span>', '<i>🚧</i><span><b>Road works</b> won’t move, so change lanes.</span>', '<i>📋</i><span><b>Hit anything</b> and you fill in a form.</span>']
+      : ['<i>⌨️</i><span><b>← →</b> change lanes. That’s all they do.</span>', '<i class="blue">↱</i><span><b>A</b> and <b>D</b> turn at the next corner. Blue shows the way.</span>', '<i>📣</i><span>Hold <b>Space</b>, the horn, to clear the cars in your lane.</span>', '<i>🚧</i><span><b>Road works</b> won’t move, so change lanes.</span>', '<i>📋</i><span><b>Hit anything</b> and you fill in a form.</span>']).map(x => `<li>${x}</li>`).join('');
     $('d-best').hidden = !b; if (b) $('d-best').textContent = `Your best here: ${mmss(b)}`; layoutMaps(); $('p-start').scrollTop = 0;
   }
   function layoutMaps() {
-    if (state === 'start') { const w = $('map-start').clientWidth; if (w) drawMap($('map-start'), w, Math.round(Math.min(w * 0.94, Math.max(170, innerHeight - 432))), { names: true }); }
+    if (state === 'start') { const w = $('map-start').clientWidth; if (w) drawMap($('map-start'), w, Math.round(Math.min(w * 0.94, Math.max(innerHeight < 600 ? 110 : 170, innerHeight - 506))), { names: true }); }
     if (state === 'result' && shown) { const w = $('map-result').clientWidth; if (w) drawMap($('map-result'), w, Math.round(w * 0.9), { names: true, best: city.route.pts, path: shown.path, crashAt: shown.crashAt }); }
   }
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { layoutMaps(); Paper.redraw(); }, 120); });
