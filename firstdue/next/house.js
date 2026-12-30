@@ -1,5 +1,6 @@
 // First Due, next version: getting out of the firehouse. Wait for the bell, hold to slide down the pole, let go before the
-// floor, then grab boots, coat and helmet from among things that aren't. The clock starts at the bell.
+// floor, then grab boots, coat and helmet from among things that aren't. The clock starts at the bell. Get up too
+// early and there's no penalty, only the walk back to your seat: the bell doesn't wait, and may catch you halfway.
 // Drawn as pixel art on its own canvas, about 180 pixels across on a phone. House.open(opts) starts it; step() runs it at 60 a second.
 
 const House = (() => {
@@ -66,12 +67,12 @@ const House = (() => {
   function text(s, x, y, c) { [...s].forEach((ch, i) => [...(FONT[ch] || '')].forEach((b, q) => { if (b === '1') r(x + i * 8 + (q % 3) * 2, y + (q / 3 | 0) * 2, 2, 2, c); })); }
 
   function upstairs() {
-    const t = S.age, up = S.phase !== 'wait', in_ = S.y > 0 || S.phase !== 'wait' && S.phase !== 'ring', act = S.act;
+    const t = S.age, up = S.phase !== 'wait' || S.away > 0, in_ = S.y > 0 || S.phase !== 'wait' && S.phase !== 'ring', act = S.act;
     if (act === 'sleep') { r(4, -10, 72, 5, '#5b3a26'); r(4, -22, 4, 22, '#5b3a26'); r(74, -26, 4, 26, '#5b3a26'); r(8, -18, 66, 9, '#f0ece0'); r(58, -23, 15, 7, '#ffffff'); const h = 12 + Math.sin(t * 2.2) * 1.2; if (!up) { r(50, -29, 11, 10, '#e3ae88'); r(58, -31, 5, 9, '#4a3024'); r(52, -25, 3, 1, '#1d1f24'); r(9, -17 - h + 6, 44, h + 3, '#c43b34'); r(44, -17 - h + 6, 9, h + 3, '#e9e0cc'); for (let q = 0; q < 3; q++) { const u = (t * 0.45 + q / 3) % 1, z = 3 + q * 2; const X = 44 - u * 14, Y = -36 - u * 26; r(X, Y, z, 1, '#fff'); r(X + z - 1 - 1, Y + 1, 1, 1, '#fff'); r(X + 1, Y + z - 2, 1, 1, '#fff'); r(X, Y + z - 1, z, 1, '#fff'); } } else { r(9, -20, 30, 11, '#c43b34'); r(6, -14, 18, 10, '#e9e0cc'); } dog(-16, 0, t); }
     else { r(26, -20, 36, 3, '#a8723c'); r(29, -17, 3, 17, '#7a5230'); r(56, -17, 3, 17, '#7a5230'); r(2, -13, 14, 3, '#5b3a26'); r(2, -30, 3, 30, '#5b3a26'); r(13, -10, 3, 10, '#5b3a26');
       if (act === 'eat') { r(33, -26, 12, 6, '#d8443c'); r(35, -28, 8, 2, '#8a3a20'); r(49, -25, 6, 5, '#e9e0cc'); for (let q = 0; q < 2; q++) r(36 + q * 4 + Math.sin(t * 3 + q) * 1.5, -36 - (t * 9 + q * 5) % 10, 1, 4, '#ffffff'); if (!up) { const u = Math.max(0, Math.sin(t * 2.4)) * 9; man(9, 0, { pose: 'sit', lift: u }); r(20, -25 - u, 6, 1, '#c9ced4'); } dog(74, 0, t, -1); }
       else { r(64, -14, 14, 3, '#5b3a26'); r(76, -30, 3, 30, '#5b3a26'); for (let q = 0; q < 4; q++) r(37 + q * 5, -21, 4, 1, q % 2 ? '#d8443c' : '#ffffff'); if (!up) { man(9, 0, { pose: 'sit', lift: 3 }); for (let q = 0; q < 3; q++) r(20 + q * 3, -33 + q, 4, 6, q % 2 ? '#ffffff' : '#f4d9d4'); } dog(70, -14, t, -1); for (let q = 0; q < 3; q++) r(54 + q * 3, -33 - q, 4, 6, '#3f6fb5'); } }
-    if (!in_ && S.phase === 'ring') man(S.act === 'sleep' ? 40 : 14, 0, { wow: 1, pose: S.beat < 0.12 ? 'yay' : 'stand', face: -1 });
+    if (!in_ && S.phase === 'ring') man(S.from, 0, { wow: 1, pose: S.beat < 0.12 ? 'yay' : 'stand', face: S.turn ? 1 : -1 }); else if (S.phase === 'wait' && S.away) { const u = S.away, still = u >= RUN && u < LOOK; man(spot(), 0, { pose: still ? 'stand' : 'run', t: S.age * (u < RUN ? 1 : 0.45), wow: still, face: u < LOOK ? -1 : 1 }); }
   }
   function pegs() {
     r(-46, 34, 134, 106, '#5b3a26'); r(-44, 36, 130, 102, '#a8784a'); for (let q = 0; q < 3; q++) r(-44, 60 + q * 26, 130, 1, '#8f6238');
@@ -101,17 +102,19 @@ const House = (() => {
   // o: { seed, act, time, cover, snow, touch, seen, done(result) }
   function open(o) {
     const R = City.rngOf(o.seed ^ 0x4B06), junk = R.shuffle(Object.keys(JUNK)).slice(0, 3), pegs = R.shuffle([...NEED, ...junk]).map(id => ({ id, off: false }));
-    S = { ...o, phase: 'wait', age: 0, beat: 0, t: 0, late: 0, wait: 1.8 + Math.random() * 6.2, phone: 0, trick: Math.random() < 0.4 ? 0.8 + Math.random() * 0.8 : 0, y: 0, v: 0, held: false, hop: 0, hopX: 0, early: 0, react: 0, sub: 0, got: [], junk: [], fumble: 0, fly: [], pegs, night: o.time === 'night', white: o.snow, cam: null, said: '', ouch: 0, taps: 0 };
+    S = { ...o, phase: 'wait', age: 0, beat: 0, t: 0, away: 0, from: 0, turn: 0, runT: 0.2, phoneAt: -9, wait: 1.8 + Math.random() * 6.2, phone: 0, trick: Math.random() < 0.4 ? 0.8 + Math.random() * 0.8 : 0, y: 0, v: 0, held: false, hop: 0, hopX: 0, early: 0, react: 0, sub: 0, got: [], junk: [], fumble: 0, fly: [], pegs, night: o.time === 'night', white: o.snow, cam: null, said: '', ouch: 0, taps: 0 };
     if (S.trick > S.wait - 1.6) S.trick = 0; cv.hidden = false; $('say').hidden = false; say('Wait for the bell', 'You’re on shift'); draw();
   }
   const where = () => S.touch ? 'Press and hold to slide down' : 'Hold Space or the mouse';
   function press(px, py) {                       // px, py: 0-1 across and down the screen, or null from a key
     if (!S || S.phase === 'board') return; const was = S.held; S.held = true;
-    if (S.phase === 'wait') { if (S.scold > 0) return; S.early++; S.late += 1; S.scold = 1.3; S.wait = Math.max(S.wait, 1.8 + Math.random() * 4); Sound.sfx.nope(); say(S.phone > 0 ? 'That’s the phone' : 'Not yet!', 'One second added', 'bad'); return; }
-    if (S.phase === 'ring') { S.react = S.t; S.phase = 'pole'; S.hop = 0.2; S.from = S.act === 'sleep' ? 40 : 14; Sound.sfx.slide(); return; }
+    if (S.phase === 'wait') { if (S.away) return; S.early++; S.away = 0.001; Sound.sfx.nope(); say(S.age - S.phoneAt < 2 ? 'That’s the phone' : 'No bell yet', 'Back to your seat', 'bad'); return; }
+    if (S.phase === 'ring') { S.react = S.t; S.phase = 'pole'; S.runT = 0.2 * (S.from - POLE + 6) / (seat() - POLE + 6); S.hop = S.runT + S.turn; Sound.sfx.slide(); return; }
     if (S.phase === 'pole' && !was) { Sound.sfx.slide(); return; }
     if (S.phase === 'gear' && px !== null) { const x = px * vw - cx, y = py * vh + S.cam - vh / 2; let b = -1, d = 40; CELLS.forEach(([a, c], i) => { if (S.pegs[i].off) return; const q = Math.max(Math.abs(x - a) - CW / 2, Math.abs(y - c) - CH / 2); if (q < 7 && q < d) { d = q; b = i; } }); if (b >= 0) grab(b); }
   }
+  // Up too early: run to the pole, look around, walk back and sit down
+  const RUN = 0.2, LOOK = 0.8, BACK = 2.4, seat = () => S.act === 'sleep' ? 40 : 14, spot = () => { const u = S.away, n = POLE + 15, s = seat(); return !u ? s : u < RUN ? s + (n - s) * u / RUN : u < LOOK ? n : n + (s - n) * (u - LOOK) / (BACK - LOOK); };
   function release() { if (S) S.held = false; }
   function grab(i) {
     if (!S || S.phase !== 'gear' || S.fumble > 0 || !S.pegs[i] || S.pegs[i].off) return; const p = S.pegs[i]; p.off = true; S.fly.push({ id: p.id, x: CELLS[i][0], y: CELLS[i][1], t: 0 }); S.taps++;
@@ -122,23 +125,24 @@ const House = (() => {
   function step(dt) {
     if (!S) return; S.age += dt; for (const q of S.fly) q.t += dt / 0.2; S.fly = S.fly.filter(q => q.t < 1);
     if (S.phase === 'wait') {
-      if (S.scold > 0) { if ((S.scold -= dt) <= 0) say('Wait for the bell', 'You’re on shift'); return; } S.phone = Math.max(0, S.phone - dt); if (S.trick && (S.trick -= dt) <= 0) { S.trick = 0; S.phone = 1.3; Sound.sfx.phone(); S.wait = Math.max(S.wait, 2); }
-      if ((S.wait -= dt) <= 0) { S.phase = 'ring'; S.beat = 0; S.phone = 0; S.held = false; say('Hold!', where(), 'go'); } return;
+      if (S.away && (S.away += dt) >= BACK) { S.away = 0; say('Wait for the bell', 'You’re on shift'); }
+      S.phone = Math.max(0, S.phone - dt); if (!S.away && S.trick && (S.trick -= dt) <= 0) { S.trick = 0; S.phone = 1.3; S.phoneAt = S.age; Sound.sfx.phone(); S.wait = Math.max(S.wait, 2); }
+      if ((S.wait -= dt) <= 0) { S.from = spot(); S.turn = S.away > LOOK ? 0.28 : 0; S.phase = 'ring'; S.beat = 0; S.phone = 0; S.held = false; say('Hold!', where(), 'go'); } return;
     }
     S.beat += dt; S.t += dt; if (S.phase !== 'board' && (S.ding = (S.ding || 0) - dt) <= 0) { S.ding = 0.13; Sound.sfx.ding(S.phase === 'ring' ? 1 : 0.35); }
     if (S.phase === 'pole') {
-      if (S.hop > 0) { S.hop -= dt; S.hopX = (S.from - POLE + 6) * Math.max(0, S.hop / 0.2); return; } S.hopX = 0;
+      if (S.hop > 0) { S.hop -= dt; S.hopX = (S.from - POLE + 6) * Math.max(0, Math.min(1, S.hop / S.runT)); return; } S.hopX = 0;
       S.v = S.held ? Math.min(FAST, S.v + PULL * dt) : CRAWL + (S.v - CRAWL) * Math.exp(-8 * dt); S.y += S.v * dt; if (S.held && S.y > ZONE[0] - 14) say('Let go!', '', 'go'); else if (!S.held && S.y < ZONE[0] - 14) say('Hold!', where(), 'go'); else say(S.held ? 'Hold…' : '', '', 'go');
       if (S.y >= FLOOR) { S.y = FLOOR; if (S.v > SAFE) { S.phase = 'ouch'; S.sub = 0.85; S.ouch = 1; Sound.sfx.ouch(); say('Ouch', 'Let go before the floor', 'bad'); } else { S.phase = 'gear'; Sound.sfx.land(); list(); } }
       return;
     }
     if (S.phase === 'ouch') { if ((S.sub -= dt) <= 0) { S.phase = 'gear'; list(); } return; }
     if (S.phase === 'gear') { if (S.fumble > 0 && (S.fumble -= dt) <= 0) list(); return; }
-    if (S.phase === 'board') { S.sub += dt; if (S.sub > 0.85) { const s = S, q = { secs: s.t + s.late, react: s.react, early: s.early, ouch: s.ouch, junk: s.junk }; close(); s.done(q); } }
+    if (S.phase === 'board') { S.sub += dt; if (S.sub > 0.85) { const s = S, q = { secs: s.t, react: s.react, early: s.early, ouch: s.ouch, junk: s.junk }; close(); s.done(q); } }
   }
   function close() { S = null; if (cv) cv.hidden = true; const e = $('say'); if (e) { e.hidden = true; e.className = ''; } }
   function init() { cv = $('house'); g = cv.getContext('2d'); }
   // For testing: an ordinary pair of hands
   function auto(o = {}) { if (!S) return; const q = { react: 0.3, wrong: 0, ...o }; if (S.phase === 'ring' && S.t > q.react) press(null, null); if (S.phase === 'pole' && S.held && S.y > 185) release(); if (S.phase === 'gear' && (S.botT = (S.botT || 0) + 1 / 60) > 0.42) { S.botT = 0; const i = S.pegs.findIndex(p => !p.off && (NEED.includes(p.id) || q.wrong > S.junk.length)); if (i >= 0) grab(i); } }
-  return { init, open, step, draw, press, release, grab, close, auto, JUNK, NEED, get up() { return !!S; }, get state() { return S; }, get clock() { return S ? S.late + S.t : 0; }, cells: () => CELLS.map(([x, y]) => [(x + cx) / vw, (y - S.cam + vh / 2) / vh]) };
+  return { init, open, step, draw, press, release, grab, close, auto, JUNK, NEED, get up() { return !!S; }, get state() { return S; }, get clock() { return S ? S.t : 0; }, cells: () => CELLS.map(([x, y]) => [(x + cx) / vw, (y - S.cam + vh / 2) / vh]) };
 })();
