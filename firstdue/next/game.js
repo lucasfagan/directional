@@ -32,7 +32,13 @@
   // ── State ──────────────────────────────────────────────────────
   // run.phase: house, drive (which includes paperwork), count (back from a pause), swing (the camera turns to the fire), hose, out
   let day = today(), city = null, world = null, run = null, state = 'load', paused = false, par = 40, parHose = 9;
-  const prev = { x: 0, y: 0, a: 0 }, setState = s => { state = s; document.body.dataset.state = s; }, part = p => { document.body.dataset.part = p; }, HOUSE_PAR = 4.5;
+  const prev = { x: 0, y: 0, a: 0 }, setState = s => { state = s; document.body.dataset.state = s; lockZoom(s === 'drive'); }, part = p => { document.body.dataset.part = p; }, HOUSE_PAR = 4.5;
+
+  // No zooming while playing: a thumb still on the road and a finger on the form look like a pinch. Setting the limit also
+  // undoes any zoom there is. The other pages can still be zoomed.
+  const vp = document.querySelector('meta[name=viewport]'), VP = vp.content; function lockZoom(on) { const c = VP + (on ? ', maximum-scale=1, user-scalable=no' : ''); if (vp.content !== c) vp.content = c; }
+  for (const t of ['touchstart', 'touchmove', 'touchend']) document.addEventListener(t, e => { if (state === 'drive' && e.cancelable && !e.target.closest('.overlay, #btn-pause')) e.preventDefault(); }, { passive: false });
+  for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, e => { if (state === 'drive') e.preventDefault(); }, { passive: false });
 
   function loadTown(d) {
     const same = city && city.day === d; if (same) for (const p of city.props) p.hit = false; else city = City.makeCity(d);
@@ -236,7 +242,7 @@
   function hud(reset) {
     if (!run) return; const c = clock(), b = $('horn'), p = world.truck; $('clock').textContent = mmss(c - (c % 0.1)); const f = clampN(p.s / world.len, 0, 1) * 100; $('track').querySelector('.done').style.width = f + '%'; $('track').querySelector('.me').style.left = f + '%';
     $('btn-pause').hidden = run.phase === 'swing' || run.phase === 'out'; $('forms').hidden = !world.crashes; $('forms').lastElementChild.textContent = world.crashes;
-    b.style.setProperty('--air', Math.round((p.horn ? 1 : world.air) * 100) + '%'); b.classList.toggle('full', world.air >= 1); b.classList.toggle('on', p.horn); b.classList.toggle('want', steerable() && world.air >= 1 && world.walls.some(w => !w.honked && !w.broken && w.s - p.s < 400 && w.s > p.s));
+    b.style.setProperty('--air', Math.round((p.horn ? 1 : world.air) * 100) + '%'); b.classList.toggle('full', world.air >= 1); b.classList.toggle('on', p.horn); b.classList.toggle('want', steerable() && world.air >= 1 && world.walls.some(w => !w.honked && !w.broken && w.s - p.s < 480 && w.s > p.s));
   }
 
   // ── Maps ───────────────────────────────────────────────────────

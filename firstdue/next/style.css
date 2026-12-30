@@ -54,3 +54,4 @@ body[data-part="house"] #track, body[data-part="house"] #call, body[data-part="f
 #btn-again { grid-column: 1 / -1; } #btn-other:has(+ [hidden]) { grid-column: 1 / -1; } #btn-other, #btn-back { grid-column: auto; } #r-best, #d-best { margin: 0 0 10px; }
 @media (min-width: 700px) { #hud { max-width: 760px; margin: 0 auto; } .h-top { padding-right: 74px; } #clock { font-size: 3.2rem; min-width: 7rem; } #form { top: calc(80px + var(--st)); place-items: center; } #btn-pause { right: calc(50% - 370px); } #p-start .gap { height: 46vh; } }
 @media (max-height: 480px) and (orientation: landscape) { #say b { font-size: 2.2rem; } #say.go b { font-size: 3.2rem; } #say { top: calc(50px + var(--st)); left: 55%; } #horn { height: 58px; } #p-start .gap { height: 20px; min-height: 0; } }
+body[data-state="drive"] #form, body[data-state="drive"] #form *, body[data-state="drive"] #btn-pause { touch-action: none; }

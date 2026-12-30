@@ -18,7 +18,7 @@ const Engine = (() => {
   const TRUCK = { L: 50, W: 17, base: 170, top: 228, accel: 135, corner: 116, ease: 175 }, BUILD = 18;
   const ROOM = 29.5, LANES = [-24, 0, 24];       // how far from the middle the engine can go; where things stand
   const SKIM = 4.5;                              // clip something by less than this and it's a scrape, not a crash
-  const HORN = 370, BLAST = 0.7, REFILL = 3.2;   // how far the horn carries, how long a blast lasts, seconds until the next one
+  const HORN = 370, JAM = 520, BLAST = 0.7, REFILL = 3.2;   // how far the horn carries, how long a blast lasts, seconds until the next one
   const SEE = 620, BEND = 40;                    // when hazards start moving; the radius of a turn
 
   const KINDS = {                                // length, width, height
@@ -194,13 +194,16 @@ const Engine = (() => {
 
     honk() {
       const p = this.truck; if (this.air < 1 || !this.live) return false; this.air = 0; this.blast = BLAST; this.honks++;
+      // Everyone gets out of the lane the engine is in: cars in the middle go to whichever side it isn't on. A solid jam hears
+      // it as one, from as far off as the officer calls it, so there's no row that didn't get the message.
+      const away = p.want > 7 ? -1 : 1, jam = w => w.end - p.s > 0 && w.s - p.s < JAM;
       for (const c of this.things) {
-        const g = c.s - p.s; if (g < -10 || g > HORN || c.free || c.gone) continue; if (c.kind === 'ducks') { c.gone = true; this.events.push({ type: 'fly', x: c.x, y: c.y, a: c.a }); continue; } if (c.still) continue;
+        const g = c.s - p.s; if (g < -10 || (c.wall ? !jam(c.wall) : g > HORN) || c.free || c.gone) continue; if (c.kind === 'ducks') { c.gone = true; this.events.push({ type: 'fly', x: c.x, y: c.y, a: c.a }); continue; } if (c.still) continue;
         const edge = this.bridged(c.s) ? 30.5 : 42; c.blast = 2.4; c.go = true; if (!c.wall) c.wait = Math.max(0, g / 2600); this.events.push({ type: 'heard', car: c });
         if (c.back) { c.offT = 46 - c.lat0; continue; } if (Math.abs(c.lat0) > 12) { c.offT = Math.sign(c.lat0) * edge - c.lat0; continue; }
-        const beside = this.things.some(o => o !== c && o.still && !o.gone && Math.abs(o.s - c.s) < 60 && o.lat > 10); c.offT = (beside ? -22.5 : 22.5) - c.lat0;      // from the middle: over to the right, if the right can take it
+        const full = q => this.things.some(o => o !== c && o.still && !o.gone && Math.abs(o.s - c.s) < 60 && o.lat * q > 10); c.offT = (full(away) && !full(-away) ? -away : away) * 22.5 - c.lat0;
       }
-      for (const w of this.walls) if (w.s - p.s > -40 && w.s - p.s < HORN + 40) w.honked = true;
+      for (const w of this.walls) if (jam(w)) w.honked = true;
       return true;
     }
     bridged(s) { return this.legs.some(g => g.bridge && s > g.bridge[0] - 10 && s < g.bridge[1] + 10); }
