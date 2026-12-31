@@ -1,7 +1,7 @@
 // Runs the boards. The host types what a player said; exact matches are settled here and
 // everything else goes to the judge (supabase/functions/feud). Teams and scores are kept by hand.
 const JUDGE = 'https://qnlzjddurxpfszhitreb.supabase.co/functions/v1/feud';
-const KEY = 'feud_v1';
+const KEY = 'feud_v2';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const X = '<svg viewBox="0 0 100 100"><path d="M16 16 84 84M84 16 16 84"/></svg>';
