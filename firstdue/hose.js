@@ -1,9 +1,9 @@
-// First Due, next version: the fire itself. The front of the building is a grid of windows; fire climbs from one to the
+// First Due: the fire itself. The front of the building is a grid of windows; fire climbs from one to the
 // next until water cools it. Water only works at the seat of the fire, on the sill. No DOM.
 
 const Hose = (() => {
   'use strict';
-  const C = typeof City !== 'undefined' ? City : require('../city.js');
+  const C = typeof City !== 'undefined' ? City : require('./city.js');
   const { DIRS, clamp, rngOf, FLOOR } = C;
   const FLY = 0.34, RATE = 48;                   // seconds for water to reach the wall, blobs a second
   const COOL = 0.64, REACH = 9, SEAT = 7;         // how fast a direct hit cools a window, and how close a hit has to be

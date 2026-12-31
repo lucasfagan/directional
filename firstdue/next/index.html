@@ -2,115 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>First Due: test version</title>
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#15171c">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚒</text></svg>">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@fontsource/jersey-10@5/files/jersey-10-latin-400-normal.woff2">
-  <link rel="stylesheet" href="../style.css?v=2">
-  <link rel="stylesheet" href="style.css?v=5">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>First Due</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://directional.global/firstdue/">
+  <script>location.replace('../' + location.search + location.hash);</script>
+  <meta http-equiv="refresh" content="0; url=../">
 </head>
-<body data-state="load">
-  <div id="stage"><canvas id="view" aria-label="The street ahead, seen from behind the fire engine"></canvas><canvas id="house" aria-label="Inside the firehouse" hidden></canvas></div>
-
-  <!-- While playing -->
-  <div id="hud">
-    <div class="h-top"><div id="clock">0:00.0</div><div id="track" aria-hidden="true"><i class="done"></i><span class="end">🔥</span><span class="me">🚒</span></div><div id="forms" hidden>📋 <b>0</b></div></div>
-    <div id="call" role="status"><canvas id="cap" width="20" height="20"></canvas><i id="c-dir"></i><p><b id="c-big"></b><small id="c-small"></small></p></div>
-  </div>
-  <div id="say" role="status" hidden></div>
-  <div id="shout" role="status"></div>
-  <div id="lesson" role="status" hidden></div>
-  <div id="horn" aria-hidden="true"><i></i><b>Horn</b><small class="keys-only">Space</small></div>
-  <button id="btn-pause" aria-label="Pause">II</button>
-
-  <!-- Paperwork -->
-  <section id="form" role="dialog" aria-label="Accident report" hidden>
-    <div class="f-paper">
-      <header><span id="f-dept"></span><span id="f-no"></span></header>
-      <h2 id="f-title"></h2><p id="f-hint" role="status"></p>
-      <div id="f-tick" class="f-part"><h3><i>1</i>I hit a</h3><div id="f-what"></div></div>
-      <div id="f-ring" class="f-part"><h3><i>2</i>Circle the damage</h3><canvas id="f-engine"></canvas></div>
-      <div id="f-fault" class="f-part" hidden><h3><i>2</i>Whose fault was it?</h3><div class="f-two"><button type="button" id="f-theirs"><i></i><span>Theirs</span></button><button type="button" id="f-mine"><i></i><span>Mine</span></button></div></div>
-      <div id="f-init" class="f-part" hidden><h3><i>2</i>Initial here, here and here</h3><div class="f-three" id="f-boxes"><button type="button" aria-label="First box"></button><button type="button" aria-label="Second box"></button><button type="button" aria-label="Third box"></button></div></div>
-      <div id="f-sign" class="f-part"><h3><i>3</i>Sign here</h3><canvas id="f-pen"></canvas></div>
-      <div class="f-stamp" aria-hidden="true">FILED</div>
-    </div>
-  </section>
-
-  <!-- On shift -->
-  <section class="sheet" id="p-start">
-    <header>
-      <h1>First Due</h1><span class="num">test version</span><span class="sp"></span>
-      <button class="ico" data-sound data-icon></button><button class="ico" data-help aria-label="How to play">?</button>
-    </header>
-    <div class="gap"></div>
-    <div class="ticket">
-      <div class="chev"></div>
-      <div class="t-body">
-        <p class="t-top"><span id="d-town"></span><span id="d-wx"></span></p>
-        <h2>You’re on shift</h2>
-        <p class="lead">When the bell rings, get to the fire. Fast.</p>
-        <button class="btn main" id="btn-go">Start shift</button>
-        <p class="note" id="d-best" hidden></p>
-        <button class="btn quiet" id="btn-train">Try another town</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Incident report -->
-  <section class="sheet" id="p-result">
-    <div class="gap"></div>
-    <div class="ticket">
-      <div class="chev"></div>
-      <div class="t-body">
-        <p class="t-top"><span id="r-label"></span><span id="r-where"></span></p>
-        <div class="r-time" id="r-time"></div>
-        <p id="r-strip"></p>
-        <p class="r-sum" id="r-sum"></p>
-        <div id="r-bar"></div><ul id="r-parts"></ul>
-        <p class="note" id="r-best" hidden></p>
-        <div class="actions">
-          <button class="btn main" id="btn-again">Go again</button>
-          <button class="btn" id="btn-other">Another town</button>
-          <button class="btn" id="btn-back">Back to today</button>
-        </div>
-        <div class="facts" id="r-facts"></div>
-        <h3>Your drive</h3>
-        <canvas id="map-result" class="map" role="img" aria-label="Map of your drive"></canvas>
-        <p class="key"><span><i class="you"></i> your route</span><span id="r-crashkey">💥 crash</span></p>
-        <p class="links"><button data-help>How to play</button><button data-sound></button><a href="../">The daily game</a></p>
-      </div>
-    </div>
-  </section>
-
-  <div class="overlay" id="m-help"><div class="modal" role="dialog" aria-label="How to play">
-    <h2>How to play</h2>
-    <p><b>Get to the fire and put it out, fast.</b> The clock runs from the bell until the last flame is out.</p>
-    <p class="touch-only"><b>At the bell, press and hold</b> to slide down the pole. Let go before the floor. Then tap your boots, coat and helmet.</p>
-    <p class="keys-only"><b>At the bell, hold Space or the mouse</b> to slide down the pole. Let go before the floor. Then click your boots, coat and helmet, or press 1–6.</p>
-    <p class="touch-only"><b>Drag left and right to dodge.</b> The engine follows your thumb. It drives and turns by itself, and the officer calls the way.</p>
-    <p class="keys-only"><b>Hold ← or → to dodge,</b> or drag with the mouse. The engine drives and turns by itself, and the officer calls the way.</p>
-    <p class="touch-only"><b>Tap the horn when it's packed.</b> Tapping anywhere works too. Everything with an engine moves over. Then it takes three seconds to refill.</p>
-    <p class="keys-only"><b>Space is the horn, for when it's packed.</b> Everything with an engine moves over. Then it takes three seconds to refill.</p>
-    <p><b>Drive clean and you go faster.</b> Clip something and you slow down. Hit it and you do the paperwork while the clock runs.</p>
-    <p><b>At the fire, aim at the bottom of the flames.</b> The later you arrive, the more windows are burning.</p>
-    <button class="btn main" data-close>Got it</button>
-  </div></div>
-  <div class="overlay" id="m-pause"><div class="modal" role="dialog" aria-label="Paused">
-    <h2>Paused</h2><p>The clock is stopped.</p><div class="actions"><button class="btn main" id="btn-resume">Keep going</button><button class="btn" data-sound></button></div>
-  </div></div>
-  <div id="fail" hidden><p>This game draws with WebGL 2, which this browser doesn't have turned on. Try a current version of Safari, Chrome or Firefox.</p><p><a href="../">The daily game</a></p></div>
-
-  <script src="../city.js?v=2"></script>
-  <script src="engine.js?v=5"></script>
-  <script src="hose.js?v=3"></script>
-  <script src="render.js?v=3"></script>
-  <script src="sound.js?v=3"></script>
-  <script src="paper.js?v=3"></script>
-  <script src="house.js?v=4"></script>
-  <script src="game.js?v=5"></script>
-</body>
+<body><a href="../">First Due</a></body>
 </html>

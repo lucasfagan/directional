@@ -1,4 +1,4 @@
-// First Due, next version: getting out of the firehouse. Wait for the bell, hold to slide down the pole, let go before the
+// First Due: getting out of the firehouse. Wait for the bell, hold to slide down the pole, let go before the
 // floor, then grab boots, coat and helmet from among things that aren't. The clock starts at the bell. Get up too
 // early and there's no penalty, only the walk back to your seat: the bell doesn't wait, and may catch you halfway.
 // Drawn as pixel art on its own canvas, about 180 pixels across on a phone. House.open(opts) starts it; step() runs it at 60 a second.

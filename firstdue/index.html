@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>First Due</title>
-  <meta name="description" content="One fire a day. Drive the engine across town and get there fast, without crashing.">
+  <meta name="description" content="One fire a day. When the bell rings, get the engine across town and put it out, fast.">
   <meta property="og:title" content="First Due">
-  <meta property="og:description" content="One fire a day. Drive the engine across town and get there fast, without crashing.">
+  <meta property="og:description" content="One fire a day. When the bell rings, get the engine across town and put it out, fast.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://directional.global/firstdue">
   <meta property="og:image" content="https://directional.global/firstdue/og.png">
@@ -17,42 +17,50 @@
   <link rel="canonical" href="https://directional.global/firstdue/">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚒</text></svg>">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/npm/@fontsource/jersey-10@5/files/jersey-10-latin-400-normal.woff2">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body data-state="load">
-  <div id="stage"><canvas id="view" aria-label="The town, seen from above"></canvas></div>
+  <div id="stage"><canvas id="view" aria-label="The street ahead, seen from behind the fire engine"></canvas><canvas id="house" aria-label="Inside the firehouse" hidden></canvas></div>
 
-  <!-- While driving -->
-  <div id="hud" aria-hidden="true">
-    <div class="h-left">
-      <div class="lamps" id="lamps"><span>💥</span><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="sign" id="sign"><b></b><small></small></div>
-    </div>
-    <div class="h-mid"><div id="clock">0:00.0</div><div class="floors" id="floors"><i></i><i></i><i></i><i></i><i></i></div></div>
-    <canvas id="mini"></canvas>
+  <!-- While playing -->
+  <div id="hud">
+    <div class="h-top"><div id="clock">0:00.0</div><div id="track" aria-hidden="true"><i class="done"></i><span class="end">🔥</span><span class="me">🚒</span></div><div id="forms" hidden>📋 <b>0</b></div></div>
+    <div id="call" role="status"><canvas id="cap" width="20" height="20"></canvas><i id="c-dir"></i><p><b id="c-big"></b><small id="c-small"></small></p></div>
   </div>
+  <div id="say" role="status" hidden></div>
   <div id="shout" role="status"></div>
-  <div id="stick"><i></i></div>
-  <button id="horn" aria-label="Air horn">Horn<small>space</small></button>
+  <div id="lesson" role="status" hidden></div>
+  <div id="horn" aria-hidden="true"><i></i><b>Horn</b><small class="keys-only">Space</small></div>
   <button id="btn-pause" aria-label="Pause">II</button>
 
-  <!-- Dispatch -->
+  <!-- Paperwork -->
+  <section id="form" role="dialog" aria-label="Accident report" hidden>
+    <div class="f-paper">
+      <header><span id="f-dept"></span><span id="f-no"></span></header>
+      <h2 id="f-title"></h2><p id="f-hint" role="status"></p>
+      <div id="f-tick" class="f-part"><h3><i>1</i>I hit a</h3><div id="f-what"></div></div>
+      <div id="f-ring" class="f-part"><h3><i>2</i>Circle the damage</h3><canvas id="f-engine"></canvas></div>
+      <div id="f-fault" class="f-part" hidden><h3><i>2</i>Whose fault was it?</h3><div class="f-two"><button type="button" id="f-theirs"><i></i><span>Theirs</span></button><button type="button" id="f-mine"><i></i><span>Mine</span></button></div></div>
+      <div id="f-init" class="f-part" hidden><h3><i>2</i>Initial here, here and here</h3><div class="f-three" id="f-boxes"><button type="button" aria-label="First box"></button><button type="button" aria-label="Second box"></button><button type="button" aria-label="Third box"></button></div></div>
+      <div id="f-sign" class="f-part"><h3><i>3</i>Sign here</h3><canvas id="f-pen"></canvas></div>
+      <div class="f-stamp" aria-hidden="true">FILED</div>
+    </div>
+  </section>
+
+  <!-- On shift -->
   <section class="sheet" id="p-start">
     <header>
       <h1>First Due</h1><span class="num" data-num></span><span class="sp"></span>
       <button class="ico" data-sound data-icon></button><button class="ico" data-history aria-label="History">📋</button><button class="ico" data-help aria-label="How to play">?</button>
     </header>
+    <div class="gap"></div>
     <div class="ticket">
       <div class="chev"></div>
       <div class="t-body">
         <p class="t-top"><span id="d-town"></span><span id="d-wx"></span></p>
-        <h2 id="d-name"></h2>
-        <p id="d-cause"></p>
-        <p class="t-addr"><b id="d-addr"></b> <span id="d-cross"></span></p>
-        <canvas id="map-start" class="map" role="img" aria-label="Map of the town from the fire station to the fire, with road works and traffic jams"></canvas>
-        <p class="key"><span>🚒 you</span><span>🔥 fire</span><span>🚧 closed</span><span><i class="jam"></i> jam</span><span><i class="rail"></i> trains</span></p>
-        <ul class="rules" id="rules"></ul>
-        <button class="btn main" id="btn-go">Roll out</button>
+        <h2>You’re on shift</h2>
+        <p class="lead">When the bell rings, get to the fire. Fast.</p>
+        <button class="btn main" id="btn-go">Start shift</button>
         <button class="btn quiet" id="btn-train">Practice in another town first</button>
       </div>
     </div>
@@ -66,18 +74,20 @@
       <div class="t-body">
         <p class="t-top"><span id="r-label"></span><span id="r-where"></span></p>
         <div class="r-time" id="r-time"></div>
+        <p id="r-strip"></p>
         <p class="r-sum" id="r-sum"></p>
-        <div class="saved"><div class="floors big" id="r-floors"></div><span id="r-saved"></span></div>
+        <div id="r-bar"></div><ul id="r-parts"></ul>
+        <p class="note" id="r-best" hidden></p>
         <div class="actions">
           <button class="btn main" id="btn-share">Share</button>
-          <button class="btn" id="btn-again"></button>
+          <button class="btn" id="btn-again">Drive it again</button>
           <button class="btn" id="btn-other">Another town</button>
-          <button class="btn" id="btn-back">Back to today's result</button>
+          <button class="btn" id="btn-back">Back to today</button>
         </div>
         <div class="facts" id="r-facts"></div>
         <h3>Your drive</h3>
-        <canvas id="map-result" class="map" role="img" aria-label="Map of your drive and the fastest route"></canvas>
-        <p class="key"><span><i class="you"></i> you</span><span><i class="best"></i> fastest route</span><span id="r-crashkey">💥 crash</span></p>
+        <canvas id="map-result" class="map" role="img" aria-label="Map of your drive"></canvas>
+        <p class="key"><span><i class="you"></i> your route</span><span id="r-plankey"><i class="best"></i> the officer’s way</span><span id="r-crashkey">💥 crash</span></p>
         <div id="community" hidden><h3>Everyone today</h3><div id="cm-chart"></div><p class="note" id="cm-note"></p></div>
         <p class="next" id="next-in"></p>
         <p class="links"><button data-history>History</button><button data-help>How to play</button><button data-sound></button><a href="../games/">More games</a></p>
@@ -87,28 +97,36 @@
 
   <div class="overlay" id="m-help"><div class="modal" role="dialog" aria-label="How to play">
     <h2>How to play</h2>
-    <p>There's one fire a day, and you're driving the engine. <b>Get there as fast as you can without crashing.</b></p>
-    <p id="help-steer"></p>
-    <p><b>Plan first.</b> The map shows closed roads and traffic jams before you leave. The clock starts when the engine rolls, not before.</p>
-    <p><b>Crashes cost 5 seconds each, and the fifth ends your run.</b> Only a hard hit counts. Scrapes, shoves and knocked-over hydrants just slow you down. People always jump clear.</p>
-    <p><b>Hold the horn to clear the road ahead.</b> Drivers pull over for the siren, but the horn makes them do it at once and move right to the side, stops the cross streets and empties the crossing. The button lights up when someone hasn't heard you. Trains don't stop for anyone.</p>
-    <p>The longer you take, the more of the building burns. It's a new town, fire and weather every day at midnight Eastern, the same for everyone, and only your first run counts.</p>
-    <p><i>First due</i> is what fire crews call the engine that's expected on scene first.</p>
+    <p><b>Get to the fire and put it out, fast.</b> The clock runs from the bell until the last flame is out.</p>
+    <p class="touch-only"><b>At the bell, press and hold</b> to slide down the pole. Let go before the floor. Then tap your boots, coat and helmet.</p>
+    <p class="keys-only"><b>At the bell, hold Space or the mouse</b> to slide down the pole. Let go before the floor. Then click your boots, coat and helmet, or press 1–6.</p>
+    <p class="touch-only"><b>Drag left and right to steer.</b> The engine follows your thumb and keeps itself rolling.</p>
+    <p class="keys-only"><b>Hold ← or → to steer,</b> or drag with the mouse. The engine keeps itself rolling.</p>
+    <p><b>The officer calls the turns, and you make them.</b> Be in the blue lane when you reach the corner and the engine turns. Miss it and you go straight on, and the officer finds another way.</p>
+    <p class="touch-only"><b>Tap the horn when it's packed.</b> Tapping anywhere works too. Everything with an engine moves over. Then it takes three seconds to refill.</p>
+    <p class="keys-only"><b>Space is the horn, for when it's packed.</b> Everything with an engine moves over. Then it takes three seconds to refill.</p>
+    <p><b>Drive clean and you go faster.</b> Clip something and you slow down. Hit it and you do the paperwork while the clock runs.</p>
+    <p><b>At the fire, aim at the bottom of the flames.</b> The later you arrive, the more windows are burning.</p>
+    <p>There’s a new town, fire and weather every day at midnight Eastern, the same for everyone. Only your first run counts.</p>
+    <p><i>First due</i> is what fire crews call the engine that’s expected on scene first.</p>
     <button class="btn main" data-close>Got it</button>
   </div></div>
   <div class="overlay" id="m-history"><div class="modal" role="dialog" aria-label="History">
     <h2>History</h2><div class="facts" id="hist-facts"></div><div id="hist"></div><button class="btn" data-close>Close</button>
   </div></div>
   <div class="overlay" id="m-pause"><div class="modal" role="dialog" aria-label="Paused">
-    <h2>Paused</h2><p>The clock is stopped.</p><div class="actions"><button class="btn main" id="btn-resume">Keep driving</button><button class="btn" data-sound></button></div>
+    <h2>Paused</h2><p>The clock is stopped.</p><div class="actions"><button class="btn main" id="btn-resume">Keep going</button><button class="btn" data-sound></button></div>
   </div></div>
   <div id="fail" hidden><p>This game draws with WebGL 2, which this browser doesn't have turned on. Try a current version of Safari, Chrome or Firefox.</p><p><a href="../games/">Other games</a></p></div>
   <div id="toast" role="status"></div>
 
   <script src="city.js?v=2"></script>
-  <script src="engine.js?v=2"></script>
-  <script src="render.js?v=2"></script>
-  <script src="sound.js?v=2"></script>
-  <script src="game.js?v=2"></script>
+  <script src="engine.js?v=6"></script>
+  <script src="hose.js?v=6"></script>
+  <script src="render.js?v=6"></script>
+  <script src="sound.js?v=6"></script>
+  <script src="paper.js?v=6"></script>
+  <script src="house.js?v=6"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>

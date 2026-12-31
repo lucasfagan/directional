@@ -1,4 +1,4 @@
-// First Due, next version: the paperwork. Crash and a form lands on the screen: tick what you hit, answer the second question
+// First Due: the paperwork. Crash and a form lands on the screen: tick what you hit, answer the second question
 // (circle the damage, whose fault, initials: it changes with every form), and sign it. The clock keeps running. Paper.open(crash, done) shows one; done(seconds) is called when it's filed.
 
 const Paper = (() => {
