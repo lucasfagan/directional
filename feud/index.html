@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Family Feud night</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0a1238">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=1">
+  <script defer src="boards.js?v=1"></script>
+  <script defer src="sfx.js?v=1"></script>
+  <script defer src="game.js?v=1"></script>
+</head>
+<body data-view="start">
+  <div id="rays" aria-hidden="true"></div>
+
+  <section id="start">
+    <div class="frame sign"><h1>Family Feud</h1></div>
+    <ol>
+      <li><b>Face-off.</b> One player from each team comes up. First to buzz answers, and the higher answer wins the board.</li>
+      <li><b>Play.</b> The winning team takes turns guessing. Three strikes and they’re out.</li>
+      <li><b>Steal.</b> The other team gets one guess. If it’s up there, they take the pot.</li>
+    </ol>
+    <button id="go" class="gold">Start</button>
+    <p class="fine">Our survey of 100 people is entirely made up.</p>
+  </section>
+
+  <main id="game">
+    <header>
+      <span id="num"></span>
+      <span class="grow"></span>
+      <button id="b-pick">All boards</button>
+      <button id="b-mute"></button>
+      <button id="b-full">Full screen</button>
+    </header>
+    <h2 id="q"></h2>
+    <div class="frame board"><div id="tiles"></div></div>
+    <form id="bar" autocomplete="off">
+      <div id="pot"><b>0</b><span>in the pot</span></div>
+      <input id="guess" name="g" type="text" maxlength="100" aria-label="What did they say?" placeholder="What did they say?" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-1p-ignore data-lpignore="true">
+      <button id="b-open" type="button" class="gold">Show the question</button>
+      <div id="strikes" role="group" aria-label="Strikes"></div>
+    </form>
+    <footer>
+      <p id="say" role="status"></p>
+      <button id="b-buzz">Buzz in</button>
+      <button id="b-undo">Undo</button>
+      <button id="b-rest">Show the rest</button>
+      <button id="b-next">Next board</button>
+    </footer>
+  </main>
+
+  <div id="xs" aria-hidden="true"></div>
+
+  <dialog id="pick">
+    <h3>All boards</h3>
+    <div id="nums"></div>
+    <p>Dimmed boards have been played.</p>
+    <div class="row"><button id="b-wipe">Start over</button><span class="grow"></span><button id="b-close" class="gold">Close</button></div>
+  </dialog>
+</body>
+</html>

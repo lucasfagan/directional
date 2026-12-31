@@ -3,3 +3,6 @@ project_id = "directional"
 
 [functions.lecture]
 verify_jwt = false
+
+[functions.feud]
+verify_jwt = false
