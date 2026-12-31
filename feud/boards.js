@@ -1,7 +1,6 @@
 // The boards. Each answer is [text on the board, points, other ways to say it].
-// "Other ways" must be the SAME answer in different words (or an obvious example of it, like
-// sneakers for Shoes): they match on the spot, without the AI. If a player who said it would answer
-// "no" to "do you mean ___?", leave it out; the AI judge rules on anything that isn't listed.
+// The AI judge rules on every guess from the question and the board text alone. The other ways
+// are only used if the judge can't be reached.
 // The surveys are made up. Points go from high to low and add up to 100 or a little less.
 const BOARDS = [
   { q: 'Name something people take off the second they get home.', a: [
@@ -68,7 +67,7 @@ const BOARDS = [
     ['Throw up', 16, 'vomit|puke|spit up|barf'],
     ['Drool', 12, 'slobber'],
     ['Wet themselves', 10, 'pee themselves|pee their pants|wet their pants|pee on themselves'],
-    ['Drink from a bottle', 8, 'drink a bottle|hit the bottle|suck on a bottle|drink'],
+    ['Drink', 8, 'drink from a bottle|drink a bottle|hit the bottle|suck on a bottle'],
     ['Babble', 6, 'talk nonsense|talk gibberish|slur their words|mumble'],
     ['Fall asleep', 4, 'sleep|pass out|nap'],
   ] },
@@ -97,7 +96,7 @@ const BOARDS = [
     ['Condoms', 19, 'a condom'],
     ['Drugs', 16, 'weed|marijuana|pot|a joint|edibles|cocaine'],
     ['Booze', 14, 'alcohol|liquor|a flask|whiskey|vodka'],
-    ['A wad of cash', 10, 'cash|a lot of cash|a lot of money'],
+    ['Lots of money', 10, 'a wad of cash|money|cash|a lot of cash|a lot of money'],
     ['A naughty toy', 6, 'sex toy|vibrator|adult toy|dildo'],
     ['Lacy underwear', 5, 'lingerie|a thong|sexy underwear'],
     ['A man’s number', 3, 'a man’s phone number|another man’s number|a guy’s number'],
@@ -211,7 +210,7 @@ const BOARDS = [
     ['Being single', 13, 'being married|relationship status|marital status|if they’re married'],
     ['Their weight', 9, 'how much they weigh'],
     ['Their height', 8, 'how tall they are'],
-    ['Their exes', 5, 'their ex|past relationships|dating history|how many exes|number of partners|body count'],
+    ['Past relationships', 5, 'their ex|past relationships|dating history|how many exes|number of partners|body count'],
     ['Their hobbies', 3, 'interests|what they like to do'],
   ] },
   { q: 'Name something you’d hate to have happen while you’re skinny-dipping.', a: [
@@ -249,7 +248,7 @@ const BOARDS = [
     ['Falls asleep', 13, 'naps|passes out|falls asleep on the couch'],
     ['Dances badly', 10, 'dances'],
     ['Talks politics', 9, 'politics|argues about politics'],
-    ['“Pull my finger”', 7, 'says pull my finger|farts|passes gas'],
+    ['Farts', 7, 'pull my finger|says pull my finger|passes gas'],
     ['Tells old stories', 6, 'tells stories|tells the same story|tells long stories|talks about the old days'],
     ['Asks who you’re dating', 3, 'asks about your love life|asks if you’re dating|asks if you have a boyfriend|asks if you have a girlfriend|asks when you’re getting married'],
   ] },
@@ -307,7 +306,7 @@ const BOARDS = [
     ['Teacher', 24, 'school teacher|professor'],
     ['Doctor or nurse', 17, 'doctor|nurse|surgeon'],
     ['Lawyer or judge', 15, 'lawyer|judge|attorney'],
-    ['Priest or pastor', 14, 'priest|pastor|minister|preacher|nun|rabbi'],
+    ['Priest, pastor or nun', 14, 'priest|pastor|minister|preacher|nun|rabbi'],
     ['Office worker', 10, 'office job|accountant|receptionist|secretary|banker|bank teller'],
     ['Police officer', 8, 'cop|police'],
     ['Chef', 5, 'cook'],
@@ -362,13 +361,13 @@ const BOARDS = [
     ['To look important', 6, 'look busy|seem important|look popular|look cool'],
   ] },
   { q: 'Name something someone might buy and hide from their spouse.', a: [
-    ['Clothes or shoes', 27, 'clothes|shoes|new shoes|a dress|a purse|a handbag'],
-    ['A gadget', 16, 'electronics|a video game|video games|a tv|a computer|a phone'],
+    ['Clothes, shoes, bags', 27, 'clothes|shoes|new shoes|a dress|a purse|a handbag'],
+    ['Electronics', 16, 'electronics|a video game|video games|a tv|a computer|a phone'],
     ['Lottery tickets or bets', 14, 'lottery tickets|gambling|scratch offs|lotto tickets|sports bets'],
     ['Booze', 12, 'alcohol|beer|wine|liquor|whiskey'],
     ['A gift', 8, 'a present|birthday present|christmas present|anniversary gift'],
     ['Jewelry', 8, 'a ring|a necklace|a watch|earrings'],
-    ['Something naughty', 7, 'lingerie|a sex toy|sex toys|porn|dirty magazines'],
+    ['Lingerie', 7, 'lingerie|a sex toy|sex toys|porn|dirty magazines'],
     ['Junk food', 5, 'fast food|candy|chocolate|mcdonald’s|snacks'],
   ] },
   { q: 'Name something you’d see at a bachelorette party, but never at church.', a: [

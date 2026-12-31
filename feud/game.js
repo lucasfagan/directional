@@ -1,5 +1,5 @@
-// Runs the boards. The host types what a player said; exact matches are settled here and
-// everything else goes to the judge (supabase/functions/feud). Teams and scores are kept by hand.
+// Runs the boards. The host types what a player said and the AI judge (supabase/functions/feud)
+// rules on it. Teams and scores are kept by hand.
 const JUDGE = 'https://qnlzjddurxpfszhitreb.supabase.co/functions/v1/feud';
 const KEY = 'feud_v2';
 const $ = (id) => document.getElementById(id);
@@ -89,7 +89,7 @@ function draw() {
 const say = (t) => { $('say').textContent = t; };
 const focus = () => { if (!$('pick').open) (st().open ? $('guess') : $('b-open')).focus({ preventScroll: true }); };
 
-// ---------- Matching ----------
+// ---------- Matching: always the AI judge; the word lists are only for when it can’t be reached ----------
 const SKIP = new Set('a an the my your his her their our some to of um uh'.split(' '));
 const words = (s) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
 function norm(s) {
@@ -109,20 +109,16 @@ function near(a, b) { // one typo apart
   return off + (a.length - i) + (b.length - j) <= 1;
 }
 async function decide(guess) {
-  const g = norm(guess), all = answers().map((_, k) => k);
-  const exact = all.find((k) => ways(k).includes(g));
-  if (exact != null) return { k: exact };
-  const body = JSON.stringify({
-    question: BOARDS[S.i].q, guess,
-    answers: answers().map(([text, , also], k) => ({ text, also: also.replaceAll('|', ', '), up: isUp(k) })),
-  });
+  const body = JSON.stringify({ question: BOARDS[S.i].q, guess, answers: answers().map(([text], k) => ({ text, up: isUp(k) })) });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(JUDGE, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(6000) });
       if (r.ok) { const { match } = await r.json(); return { k: match ? match - 1 : -1 }; }
     } catch { /* try once more, then go by the words */ }
   }
-  const close = all.find((k) => ways(k).some((w) => (w.length > 4 && near(w, g)) || (w.length > 2 && ` ${g} `.includes(` ${w} `))));
+  const g = norm(guess), all = answers().map((_, k) => k);
+  const close = all.find((k) => ways(k).includes(g))
+    ?? all.find((k) => ways(k).some((w) => (w.length > 4 && near(w, g)) || (w.length > 2 && ` ${g} `.includes(` ${w} `))));
   return { k: close ?? -1, offline: true };
 }
 
