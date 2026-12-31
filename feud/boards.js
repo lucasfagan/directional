@@ -68,7 +68,7 @@ const BOARDS = [
     ['Drool', 12, 'slobber'],
     ['Wet themselves', 10, 'pee themselves|pee their pants|wet their pants|pee on themselves'],
     ['Drink', 8, 'drink from a bottle|drink a bottle|hit the bottle|suck on a bottle'],
-    ['Babble', 6, 'talk nonsense|talk gibberish|slur their words|mumble'],
+    ['Slur or babble', 6, 'talk nonsense|talk gibberish|slur their words|mumble'],
     ['Fall asleep', 4, 'sleep|pass out|nap'],
   ] },
   { q: 'Name something people regret on January 1st.', a: [
@@ -96,7 +96,7 @@ const BOARDS = [
     ['Condoms', 19, 'a condom'],
     ['Drugs', 16, 'weed|marijuana|pot|a joint|edibles|cocaine'],
     ['Booze', 14, 'alcohol|liquor|a flask|whiskey|vodka'],
-    ['Lots of money', 10, 'a wad of cash|money|cash|a lot of cash|a lot of money'],
+    ['Cash', 10, 'a wad of cash|money|cash|a lot of cash|a lot of money'],
     ['A naughty toy', 6, 'sex toy|vibrator|adult toy|dildo'],
     ['Lacy underwear', 5, 'lingerie|a thong|sexy underwear'],
     ['A man’s number', 3, 'a man’s phone number|another man’s number|a guy’s number'],
