@@ -65,6 +65,19 @@ const TRIPS = [
   ['norfolk', 'lauries'],
 ];
 
+// Practice rounds for first-timers. Nothing here may come from the real games: no cousins, no cousin colleges, none of PLACES.
+const DEMO = {
+  outrank: { names: ['👶 Baby', '🎒 First grader', '🎧 Teenager', '👵 Grandma', '🎅 Santa'], seq: [0, 2, 1, 4, 3] }, // seq: the next youngest must always be one of the two cards
+  map: [
+    { name: 'Golden Gate Bridge', town: 'San Francisco, CA', lat: 37.8199, lon: -122.4783 },
+    { name: 'Las Vegas',          town: 'Nevada',            lat: 36.1147, lon: -115.1728 },
+  ],
+  dir: [
+    [{ label: 'Los Angeles', at: 'California', em: '🎬', lat: 34.0522, lon: -118.2437 }, { label: 'Atlanta', at: 'Georgia', em: '🍑', lat: 33.7490, lon: -84.3880 }],
+    [{ label: 'Atlanta', at: 'Georgia', em: '🍑', lat: 33.7490, lon: -84.3880 }, { label: 'Seattle', at: 'Washington State', em: '☕', lat: 47.6062, lon: -122.3321 }],
+  ],
+};
+
 // Scoring
 const PTS_OUTRANK = 3;                                   // per right pick
 const MAP_TIERS = [[30, 4], [75, 3], [150, 2], [300, 1]]; // within this many miles → points
@@ -77,6 +90,15 @@ const GAMES = [
   { id: 'map',     n: 2, rows: [2], name: 'Map Tap',     em: '🎁', tag: 'Drop a present on every cousin college.',                 how: `${COLLEGES.length} colleges, up to 4 points each`, max: COLLEGES.length * 4 },
   { id: 'dir',     n: 3, rows: [4, 3], name: 'Directional', em: '🧭', tag: 'Point the sleigh from one cousin place to another.',      how: `${TRIPS.length} trips, up to 5 points each`,       max: TRIPS.length * 5 },
 ];
+// What the screens around a practice round say: its size, the recap, and what the real game is.
+const HOWTO = {
+  outrank: { size: `${DEMO.outrank.names.length - 1} easy picks`, real: `Now do it with all ${COUSINS.length} cousins.`,
+    steps: ['Two names come up. Tap the <b>younger</b> one.', 'They go on the tree. Youngest at the bottom, oldest at the top.', 'The other name stays, and someone new steps in.'] },
+  map: { size: `${DEMO.map.length} easy places`, real: `Now find the ${COLLEGES.length} colleges the cousins picked.`,
+    steps: ['Read the name at the top.', 'Zoom in with two fingers or the <b>+</b> button. Drag the map to move around.', 'Tap once where you think it is. Closer means more points.'] },
+  dir: { size: `${DEMO.dir.length} easy trips`, real: `Now try ${TRIPS.length} trips between places the cousins know.`,
+    steps: ['See where the trip starts and where it ends.', 'Drag the red nose to point that way. Up is north, right is east.', 'Tap <b>Lock it in</b>. Closer means more points.'] },
+};
 const TOTAL_MAX = GAMES.reduce((t, g) => t + g.max, 0);
 
-if (typeof module !== 'undefined') module.exports = { COUSINS, COLLEGES, PLACES, TRIPS, GAMES, TOTAL_MAX, MAP_TIERS, DIR_TIERS, tierPts };
+if (typeof module !== 'undefined') module.exports = { COUSINS, COLLEGES, PLACES, TRIPS, GAMES, DEMO, HOWTO, TOTAL_MAX, MAP_TIERS, DIR_TIERS, tierPts };

@@ -14,7 +14,9 @@ PLAY.dir = (() => {
     const R = Math.PI / 180, m = lat => Math.log(Math.tan(Math.PI / 4 + lat * R / 2));
     return (Math.atan2((b.lon - a.lon) * R, m(b.lat) - m(a.lat)) / R + 360) % 360;
   }
-  const trip = i => TRIPS[i].map(id => PLACES[id]);
+  const demo = () => !!(g && g.run.demo);
+  const count = () => demo() ? DEMO.dir.length : TRIPS.length;
+  const trip = i => demo() ? DEMO.dir[i] : TRIPS[i].map(id => PLACES[id]);
   const offBy = (log, i) => { const d = Math.abs(log[i] - bearing(...trip(i))); return Math.round(Math.min(d, 360 - d)); };
   const pts = d => tierPts(DIR_TIERS, d);
   const total = log => log.reduce((t, _, i) => t + pts(offBy(log, i)), 0);
@@ -23,14 +25,14 @@ PLAY.dir = (() => {
   function start(run) {
     g = { run, open: false };
     Geo.load().catch(() => {}); // warm the map while they aim
-    if (run.log.length >= TRIPS.length) { finishGame(total(run.log)); return; }
+    if (run.log.length >= count()) { finishGame(total(run.log)); return; }
     round();
   }
   function stop() { g = null; dragging = false; }
 
   function round() {
     const i = g.run.log.length, [a, b] = trip(i);
-    $('dr-step').textContent = `Trip ${i + 1} of ${TRIPS.length}`;
+    $('dr-step').textContent = `Trip ${i + 1} of ${count()}`;
     $('dr-pts').textContent = `${total(g.run.log)} pts`;
     const place = (el, p, k) => { $(el).innerHTML = `<span class="em">${p.em}</span><span><b><i>${k}</i> ${esc(p.label)}</b><small>${esc(p.at)}${p.note ? ` (${esc(p.note)})` : ''}</small></span>`; };
     place('dr-from', a, 'From'); place('dr-to', b, 'To');
@@ -38,6 +40,7 @@ PLAY.dir = (() => {
     $('dr-aim').hidden = false; $('dr-reveal').hidden = true;
     g.open = true;
     needle(180);
+    advise();
     scrollTo(0, 0);
   }
   function needle(d) {
@@ -45,6 +48,16 @@ PLAY.dir = (() => {
     $('dr-needle').setAttribute('transform', `rotate(${deg})`);
     $('dr-goal').style.setProperty('--a', deg + 'deg');
     $('dr-deg').textContent = `${Math.round(deg) % 360}° ${card(deg)}`;
+    if (demo()) advise();
+  }
+  function advise() { // practice only: says what to do next, and notices when they've done it
+    if (!g || !g.open) return;
+    const i = g.run.log.length, d = demo() && i === 0 ? Math.abs(deg - bearing(...trip(0))) : 999, there = d <= 8;
+    $('dr-lock').classList.toggle('glow', there);
+    const say = !demo() ? '' : i ? 'Now one on your own. Picture a map of the U.S. <b>Which way is Seattle from Atlanta?</b>'
+      : there ? 'That’s it, pointing east. <b>Now tap “Lock it in.”</b>'
+      : 'Atlanta is clear across the country, to the east. <b>Drag the red nose around to the E.</b>';
+    if (say !== g.said) coach('dr-coach', g.said = say);
   }
   function lock() {
     if (!g || !g.open) return;
@@ -60,8 +73,10 @@ PLAY.dir = (() => {
     $('dr-aim').hidden = true; $('dr-reveal').hidden = false;
     if (p >= 4) sfx.good(); else if (p >= 2) sfx.ok(); else sfx.bad();
     if (p === 5) confetti(700);
-    const last = g.run.log.length >= TRIPS.length;
-    $('dr-next').textContent = last ? 'See results' : 'Next trip';
+    const last = g.run.log.length >= count();
+    coach('dr-coach2', !demo() ? '' : i ? `The real game works just like this, with ${TRIPS.length} trips.`
+      : `The <b class="true">green line</b> is the right way. The <b class="you">red dots</b> show where you pointed. The closer they are, the more points, up to ${DIR_TIERS[0][1]} a trip.`);
+    $('dr-next').textContent = demo() ? (last ? 'Finish practice' : 'Try one on your own') : last ? 'See results' : 'Next trip';
     $('dr-next').onclick = () => { if (g !== mine) return; if (last) finishGame(total(g.run.log)); else round(); };
     scrollTo(0, 0);
     drawMap(a, b, g.run.log[i], mine);

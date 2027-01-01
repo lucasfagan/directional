@@ -14,7 +14,9 @@ PLAY.map = (() => {
   let map = null, ready = null, g = null, markers = [], anim = 0;
 
   const fc = features => ({ type: 'FeatureCollection', features });
-  const milesOff = (log, i) => Geo.miles({ lon: log[i][0], lat: log[i][1] }, COLLEGES[i]);
+  const demo = () => !!(g && g.run.demo);
+  const list = () => demo() ? DEMO.map : COLLEGES;
+  const milesOff = (log, i) => Geo.miles({ lon: log[i][0], lat: log[i][1] }, list()[i]);
   const pts = mi => tierPts(MAP_TIERS, mi);
   const total = log => log.reduce((t, _, i) => t + pts(milesOff(log, i)), 0);
   const fmtMi = mi => mi < 1 ? 'less than a mile' : `${Math.round(mi).toLocaleString('en-US')} mile${Math.round(mi) === 1 ? '' : 's'}`;
@@ -98,19 +100,27 @@ PLAY.map = (() => {
     if (g !== mine) return;
     $('mp-load').hidden = true;
     map.resize(); clear();
-    if (run.log.length >= COLLEGES.length) { finishGame(total(run.log)); return; }
+    if (run.log.length >= list().length) { finishGame(total(run.log)); return; }
     g.open = true;
     home(0);
+    if (run.demo) ring();
+  }
+  function ring() { // practice: shows where to tap the first time
+    const el = document.createElement('div');
+    el.className = 'ring'; el.innerHTML = '<i></i>';
+    markers.push(new maplibregl.Marker({ element: el }).setLngLat([DEMO.map[0].lon, DEMO.map[0].lat]).addTo(map));
   }
   function stop() { g = null; clear(); }
 
   function prompt() {
-    const i = Math.min(g.run.log.length, COLLEGES.length - 1), c = COLLEGES[i];
+    const i = Math.min(g.run.log.length, list().length - 1), c = list()[i];
     $('mp-name').textContent = c.name;
     $('mp-long').textContent = c.long ? `(${c.long})` : '';
-    $('mp-step').textContent = `Present ${i + 1} of ${COLLEGES.length}`;
+    $('mp-step').textContent = `Present ${i + 1} of ${list().length}`;
     $('mp-pts').textContent = `${total(g.run.log)} pts`;
-    $('mp-tip').textContent = i === 0 ? 'Zoom in first if you like. One tap is your final answer.' : 'Tap where it is';
+    coach('mp-coach', !demo() ? '' : i ? 'Your turn, no circle. <b>Zoom in</b> with two fingers or the + button, and <b>drag the map</b> to move around. Then tap the spot. Your first tap is your answer.'
+      : 'It’s in San Francisco, on the West Coast. <b>Tap inside the flashing circle</b> to drop a present there.');
+    $('mp-tip').textContent = demo() ? '' : i === 0 ? 'Zoom in first if you like. One tap is your final answer.' : 'Tap where it is';
   }
 
   function onTap(e) {
@@ -121,8 +131,10 @@ PLAY.map = (() => {
   }
 
   async function guess(at) {
-    const mine = g, i = g.run.log.length, c = COLLEGES[i];
+    const mine = g, i = g.run.log.length, c = list()[i];
     g.open = false;
+    clear(); // the practice circle
+    coach('mp-coach', '');
     logAnswer([+at.lon.toFixed(4), +at.lat.toFixed(4)]);
     const mi = milesOff(g.run.log, i), p = pts(mi);
     sfx.ok();
@@ -130,8 +142,9 @@ PLAY.map = (() => {
     $('mp-tip').textContent = '';
     map.setMaxBounds(null); map.setMinZoom(0);
     const b = new maplibregl.LngLatBounds([Math.min(at.lon, c.lon), Math.min(at.lat, c.lat)], [Math.max(at.lon, c.lon), Math.max(at.lat, c.lat)]);
-    const wide = innerWidth > 700;
-    map.fitBounds(b, { padding: { top: $('mp-top').offsetHeight + 80, bottom: wide ? 220 : 250, left: 86, right: 86 }, maxZoom: Math.max(6.2, Math.min(8, map.getZoom())), duration: CALM ? 0 : 900 });
+    const bottom = (innerWidth > 700 ? 220 : 250) + (demo() ? 30 : 0); // clear of the score card
+    const top = Math.min($('mp-top').getBoundingClientRect().bottom + 66, innerHeight - bottom - 90); // the tree and its label stay below the title box
+    map.fitBounds(b, { padding: { top, bottom, left: 86, right: 86 }, maxZoom: Math.max(6.2, Math.min(8, map.getZoom())), duration: CALM ? 0 : 900 });
     await sleep(CALM ? 50 : 950);
     if (g !== mine) return;
     if (mi > 2 && !CALM) await fly(at, c, Math.min(1600, 700 + mi * 1.2));
@@ -146,8 +159,10 @@ PLAY.map = (() => {
     $('mp-off').textContent = `${fmtMi(mi)} away`;
     $('mp-line').textContent = pickOne(LINES[p]);
     $('mp-at').textContent = c.town;
-    const last = g.run.log.length >= COLLEGES.length;
-    $('mp-next').textContent = last ? 'See results' : 'Next college';
+    const last = g.run.log.length >= list().length, [[near, most]] = MAP_TIERS;
+    coach('mp-coach2', !demo() ? '' : i ? `The real game works just like this, with ${COLLEGES.length} colleges.`
+      : `The 🎁 is your tap and the 🎄 is the real spot. Within ${near} miles gets all ${most} points.${p < most ? ' Zooming in first helps.' : ''}`);
+    $('mp-next').textContent = demo() ? (last ? 'Finish practice' : 'Try one on your own') : last ? 'See results' : 'Next college';
     $('mp-next').onclick = () => {
       if (g !== mine) return;
       if (last) { finishGame(total(g.run.log)); return; }

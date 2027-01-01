@@ -17,17 +17,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
   <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <script defer src="../outrank/ladder.js"></script>
-  <script defer src="data.js?v=2"></script>
-  <script defer src="app.js?v=2"></script>
-  <script defer src="geo.js?v=2"></script>
-  <script defer src="outrank.js?v=2"></script>
-  <script defer src="map.js?v=2"></script>
-  <script defer src="dir.js?v=2"></script>
+  <script defer src="data.js?v=3"></script>
+  <script defer src="app.js?v=3"></script>
+  <script defer src="geo.js?v=3"></script>
+  <script defer src="outrank.js?v=3"></script>
+  <script defer src="map.js?v=3"></script>
+  <script defer src="dir.js?v=3"></script>
 </head>
 <body data-view="">
   <div class="hills" aria-hidden="true">
@@ -40,7 +40,8 @@
     <div id="bulbs" aria-hidden="true"></div>
     <div class="bar">
       <button id="btn-back" class="round" hidden aria-label="Back to all games">←</button>
-      <span class="grow"></span>
+      <span class="grow"><span id="mode" hidden>Practice</span></span>
+      <button id="btn-skip" hidden>Skip practice</button>
       <button id="chip" hidden title="Switch player"></button>
       <button id="btn-mute" class="round"></button>
     </div>
@@ -71,6 +72,7 @@
 
     <section class="view" data-v="outrank">
       <div class="status"><span id="or-step"></span><b id="or-pts"></b></div>
+      <p class="coach" id="or-coach" role="status" hidden></p>
       <h2 class="ask" id="or-q">Who's <em>younger</em>?</h2>
       <div class="duel" id="or-duel">
         <button class="pick" id="or-0"><b></b><small></small></button>
@@ -82,6 +84,7 @@
     <section class="view" data-v="dir">
       <div class="status"><span id="dr-step"></span><b id="dr-pts"></b></div>
       <div id="dr-aim">
+        <p class="coach" id="dr-coach" role="status" hidden></p>
         <div class="paper trip"><div id="dr-from"></div><div id="dr-to"></div></div>
         <div id="dr-wrap" tabindex="0" role="slider" aria-label="Compass heading" aria-valuemin="0" aria-valuemax="359">
           <svg id="dr-compass" viewBox="-125 -125 250 250" aria-hidden="true">
@@ -104,8 +107,21 @@
           <div class="verdict"><span class="big-em" id="dr-gem"></span><div><h2 id="dr-gname"></h2><p id="dr-gmsg"></p></div><span id="dr-got"></span></div>
           <div id="dr-map"></div>
           <p id="dr-facts"></p>
+          <p class="coach" id="dr-coach2" hidden></p>
           <button class="btn red wide" id="dr-next"></button>
         </div>
+      </div>
+    </section>
+
+    <section class="view" data-v="ready">
+      <div class="paper ready">
+        <div class="big-em" id="rd-em" aria-hidden="true"></div>
+        <h2 id="rd-title"></h2>
+        <p id="rd-sub"></p>
+        <ol id="rd-steps"></ol>
+        <button class="btn red wide" id="rd-main"></button>
+        <p class="quiet" id="rd-note">This one counts, and you get one try. There's no clock, and you can stop and come back.</p>
+        <button class="btn ghost wide" id="rd-other"></button>
       </div>
     </section>
 
@@ -124,10 +140,11 @@
   <section id="stage" class="view" data-v="map">
     <div id="map"></div>
     <div id="mp-top"><div class="status"><span id="mp-step"></span><b id="mp-pts"></b></div>
-      <h2 id="mp-name"></h2><p id="mp-long"></p><p id="mp-tip"></p></div>
+      <h2 id="mp-name"></h2><p id="mp-long"></p><p id="mp-tip"></p><p class="coach" id="mp-coach" role="status" hidden></p></div>
     <div id="mp-load" hidden></div>
     <div id="mp-card" class="paper" hidden>
       <div class="verdict"><span id="mp-got"></span><div><h2 id="mp-off"></h2><p id="mp-line"></p><p class="quiet" id="mp-at"></p></div></div>
+      <p class="coach" id="mp-coach2" hidden></p>
       <button class="btn red wide" id="mp-next"></button>
     </div>
   </section>

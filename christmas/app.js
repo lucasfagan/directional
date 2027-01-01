@@ -31,14 +31,18 @@ const myTotal = () => GAMES.reduce((t, g) => t + (me().scores[g.id] ? me().score
 const myDone = () => GAMES.filter(g => me().scores[g.id]).length;
 
 // ── Views ────────────────────────────────────────────────────────
-let run = null; // { id, practice, log: [] } — log is one entry per answer, enough to rebuild the game
+let run = null; // { id, practice, demo, log: [] } — log is one entry per answer, enough to rebuild the game. demo = the coached practice round
 function show(view) {
   document.body.dataset.view = view;
   $('btn-back').hidden = view === 'who' || view === 'home';
-  $('chip').hidden = view === 'who' || !S.player;
+  const demo = !!(run && run.demo);
+  document.body.classList.toggle('demo', demo);
+  $('mode').hidden = $('btn-skip').hidden = !demo;
+  $('chip').hidden = view === 'who' || !S.player || demo;
   $('chip').textContent = S.player || '';
   scrollTo(0, 0);
 }
+function coach(id, html) { $(id).innerHTML = html || ''; $(id).hidden = !html; }
 let toastT;
 function toast(msg, ms = 2400) {
   $('toast').textContent = msg; $('toast').classList.add('on');
@@ -77,6 +81,7 @@ function showHome() {
       <div class="tag-body"><h2>${g.name}</h2><p>${g.id === 'dir' && me().redo ? 'New, longer trips since you last played. Go again!' : g.tag}</p><p class="how">${g.how}</p></div>
       <div class="tag-side">${s ? `<div class="tag-score"><b>${s.score}</b>/${g.max}</div>` : ''}
         <button class="btn ${s ? 'ghost' : g === next ? 'red' : 'green'}" data-game="${g.id}">${label}</button></div>
+      ${s ? '' : `<button class="tag-try" data-demo="${g.id}">👋 New to this? <b>Try a practice round</b></button>`}
     </article>`;
   }).join('');
   $('share-all').hidden = done === 0;
@@ -88,9 +93,37 @@ function showHome() {
 function openGame(id, practice = false) {
   sfx.wake();
   if (!practice && me().scores[id]) { showResult(id, me().scores[id], false); return; }
+  if (!practice && !(me().progress[id] || []).length && !(me().seen || {})[id] && !(id === 'dir' && me().redo)) { showReady(id, 'ask'); return; }
   run = { id, practice, log: practice ? [] : (me().progress[id] || []).slice() };
   show(id);
   PLAY[id].start(run);
+}
+// Practice round: same screens and controls, easy made-up content, a coach, nothing saved.
+function openDemo(id) {
+  sfx.wake(); stopGame(); sawDemo(id);
+  run = { id, practice: true, demo: true, log: [] };
+  show(id);
+  PLAY[id].start(run);
+}
+function sawDemo(id) { (me().seen = me().seen || {})[id] = 1; save(); }
+// The one screen between practice and the real game. why: 'ask' (first time here), 'done' (finished practice) or 'skip'.
+function showReady(id, why) {
+  stopGame();
+  const g = GAMES.find(x => x.id === id), h = HOWTO[id], ask = why === 'ask';
+  const begun = (me().progress[id] || []).length, played = me().scores[id];
+  $('rd-em').textContent = g.em;
+  $('rd-title').textContent = ask ? `First time playing ${g.name}?` : why === 'done' ? "You've got it!" : 'Ready for the real game?';
+  $('rd-sub').textContent = ask ? `Warm up with ${h.size}. Practice doesn't count.` : `${why === 'done' ? 'That was practice, so it didn’t count. ' : ''}${h.real}`;
+  $('rd-steps').hidden = ask;
+  $('rd-steps').innerHTML = h.steps.map(s => `<li>${s}</li>`).join('');
+  const real = () => { sawDemo(id); openGame(id); }, [a, b] = [$('rd-main'), $('rd-other')];
+  a.textContent = ask ? 'Yes, show me how' : played ? 'See my results' : begun ? 'Go back to the real game' : 'Start the real game';
+  a.onclick = ask ? () => openDemo(id) : real;
+  b.textContent = ask ? 'No, start the real game' : 'Practice again';
+  b.onclick = ask ? real : () => openDemo(id);
+  $('rd-note').hidden = ask || !!played;
+  show('ready');
+  if (why === 'done') { sfx.jingleBells(); confetti(1500); }
 }
 function stopGame() { if (run) { PLAY[run.id].stop(); run = null; } }
 function logAnswer(entry) {
@@ -98,7 +131,8 @@ function logAnswer(entry) {
   if (!run.practice) { me().progress[run.id] = run.log.slice(); save(); }
 }
 function finishGame(score) {
-  const { id, practice, log } = run;
+  const { id, practice, demo, log } = run;
+  if (demo) { showReady(id, 'done'); return; }
   const res = { score, log: log.slice() };
   if (!practice) {
     me().scores[id] = res; delete me().progress[id]; if (id === 'dir') delete me().redo; save();
@@ -295,7 +329,8 @@ function boot() {
   $('chip').onclick = showWho;
   $('names').onclick = e => { const b = e.target.closest('[data-n]'); if (b) setPlayer(b.dataset.n); };
   $('other-form').onsubmit = e => { e.preventDefault(); setPlayer($('other-name').value); };
-  $('games').onclick = e => { const b = e.target.closest('[data-game]'); if (b) openGame(b.dataset.game); };
+  $('games').onclick = e => { const b = e.target.closest('[data-game]'); if (b) openGame(b.dataset.game); const d = e.target.closest('[data-demo]'); if (d) openDemo(d.dataset.demo); };
+  $('btn-skip').onclick = () => { if (run) showReady(run.id, 'skip'); };
   $('share-all').onclick = () => share(shareText());
   $('santa').onclick = () => { sfx.jingle(); toast(pickOne(['Ho ho ho!', 'Santa saw that.', 'He knows who peeked at the answers.', 'You caught Santa!', 'Eyes on the quiz, please. Ho ho ho!'])); };
   if (S.player) showHome(); else showWho();
